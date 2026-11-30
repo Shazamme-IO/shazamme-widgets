@@ -1,3 +1,6 @@
+// Responsive QA probe: bound by build/build.mjs from qa-probe.ts. Inert unless the URL hash is a valid #shz-qa= payload.
+if (typeof shazQaProbe === 'function') shazQaProbe();
+
 const Message = {
     addTool: 'site-config-add-tool',
     uploadSupport: 'site-upload-file-support',
