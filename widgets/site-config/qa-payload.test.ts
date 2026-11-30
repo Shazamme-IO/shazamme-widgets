@@ -59,6 +59,7 @@ describe('parsePayload', () => {
     ['encoded backslash', { pages: ['/a%5cb'] }],
     ['bad percent escape in the raw path', { pages: ['/a%zz'] }],
     ['dot segment hidden behind a later round', { pages: ['/%252e%252e%252f'] }],
+    ['dot segment encoded deeper than the decode rounds', { pages: ['/%25252525252e%25252525252e/x'] }],
     ['raw backslash', { pages: ['/a\\b'] }],
     ['width not an integer', { widths: [500.5] }],
     ['width as string', { widths: ['500'] }],

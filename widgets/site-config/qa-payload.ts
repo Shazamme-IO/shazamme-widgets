@@ -47,7 +47,8 @@ function isSafeSegment(segment: string): boolean {
     if (next === current) return true;
     current = next;
   }
-  return true;
+  // Still decoding after the last allowed round: deeper encoding could hide a dot segment, so refuse it.
+  return false;
 }
 
 function isValidPage(page: unknown): page is string {

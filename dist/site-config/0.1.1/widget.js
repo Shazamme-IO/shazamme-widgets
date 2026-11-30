@@ -1,5 +1,5 @@
 /* shazamme-widgets — shazamme-widgets v0.1.1
- * Build f7592abddd5f. Registers window.ShazammeWidget["<name>"].
+ * Build 7b3e03ab0a45. Registers window.ShazammeWidget["<name>"].
  */
 
 var __shazWidgetExport = (() => {
@@ -183,7 +183,7 @@ var __shazWidgetExport = (() => {
       if (next === current) return true;
       current = next;
     }
-    return true;
+    return false;
   }
   function isValidPage(page) {
     return typeof page === "string" && page.startsWith("/") && !page.includes("//") && !page.includes("://") && !BAD_PAGE_CHARS_RE.test(page) && page.split("/").every(isSafeSegment);
