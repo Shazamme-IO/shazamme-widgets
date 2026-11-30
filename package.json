@@ -1,6 +1,6 @@
 {
   "name": "shazamme-widgets",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "type": "module",
   "description": "Shazamme Duda widgets \u2014 one shared core, version-pinned bundles on CloudFront.",

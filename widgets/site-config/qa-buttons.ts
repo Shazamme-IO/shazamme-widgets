@@ -48,7 +48,7 @@ export function buttonFaults(d: Dom): { faults: Fault[]; stats: ButtonStats } {
     }
     if (fails.length) {
       failing++;
-      faults.push(fault('RQA-BTN', d.sel(b), `${fails.join('; ')}: ${text.slice(0, 40)}`));
+      faults.push(fault('RQA-BTN', d.sel(b), `${fails.join('; ')}: ${text.slice(0, 40)}`, b));
     }
   });
   return { faults, stats: { total, failing } };

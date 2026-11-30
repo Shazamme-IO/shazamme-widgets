@@ -15,6 +15,8 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const TOKEN_RE = /^[A-Za-z0-9_-]{32,128}$/;
 const BASE_RE = /^(https:\/\/web\.shazamme\.com)\/site\/([A-Za-z0-9]+)$/;
 const BAD_PAGE_CHARS_RE = /[?#\\\s\u0000-\u001f]/;
+export const FRAME_QUERY = '?preview=true&shz_qa_frame=1';
+const MAX_DECODE_ROUNDS = 3;
 
 function decodeBase64Url(text: string): string | null {
   if (!/^[A-Za-z0-9_-]+$/.test(text)) return null;
@@ -28,14 +30,49 @@ function decodeBase64Url(text: string): string | null {
   }
 }
 
+// A segment is unsafe if, after up to three rounds of percent-decoding, it is a dot segment or hides a
+// slash, backslash or control character (so %2e%2e, %252e%252e, %2f and %5c are all refused).
+function isSafeSegment(segment: string): boolean {
+  let current = segment;
+  for (let i = 0; i <= MAX_DECODE_ROUNDS; i++) {
+    if (current === '.' || current === '..') return false;
+    if (/[/\\\u0000-\u001f]/.test(current)) return false;
+    let next: string;
+    try {
+      next = decodeURIComponent(current);
+    } catch {
+      return false;
+    }
+    if (next === current) return true;
+    current = next;
+  }
+  return false;
+}
+
 function isValidPage(page: unknown): page is string {
   return (
     typeof page === 'string' &&
     page.startsWith('/') &&
     !page.includes('//') &&
     !page.includes('://') &&
-    !BAD_PAGE_CHARS_RE.test(page)
+    !BAD_PAGE_CHARS_RE.test(page) &&
+    page.split('/').every(isSafeSegment)
   );
+}
+
+// The iframe URL for a page, or null if it would not stay inside this site on this origin.
+export function frameUrl(base: string, page: string, loc: { origin: string }): string | null {
+  const siteId = BASE_RE.exec(base)?.[2];
+  if (!siteId) return null;
+  let url: URL;
+  try {
+    url = new URL(base + page + FRAME_QUERY);
+  } catch {
+    return null;
+  }
+  const sitePath = `/site/${siteId}`;
+  const inSite = url.pathname === sitePath || url.pathname.startsWith(`${sitePath}/`);
+  return url.origin === loc.origin && inSite ? url.href : null;
 }
 
 function isValidWidths(widths: unknown): widths is number[] {
@@ -76,6 +113,7 @@ export function parsePayload(
   if (loc.pathname !== sitePath && !loc.pathname.startsWith(`${sitePath}/`)) return null;
   if (!Array.isArray(p.pages) || p.pages.length < 1 || p.pages.length > MAX_PAGES) return null;
   if (!p.pages.every(isValidPage)) return null;
+  if (!p.pages.every((page: string) => frameUrl(p.base as string, page, loc) !== null)) return null;
   if (!isValidWidths(p.widths)) return null;
 
   return {

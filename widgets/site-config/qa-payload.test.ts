@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parsePayload } from './qa-payload';
+import { frameUrl, parsePayload } from './qa-payload';
 import { encodePayload, goodPayload, LOC } from './qa-test-helpers';
 
 const parse = (over: Record<string, unknown>, loc = LOC) => parsePayload(encodePayload(goodPayload(over)), loc);
@@ -49,6 +49,16 @@ describe('parsePayload', () => {
     ['widths too many', { widths: Array.from({ length: 14 }, (_, i) => 320 + i) }],
     ['width too small', { widths: [319] }],
     ['width too large', { widths: [1921] }],
+    ['dot segment ..', { pages: ['/../../site/OTHERID/home'] }],
+    ['dot segment .', { pages: ['/a/./b'] }],
+    ['encoded dot segments', { pages: ['/%2e%2e/x'] }],
+    ['encoded dot segments upper', { pages: ['/%2E%2E/x'] }],
+    ['mixed encoded dot', { pages: ['/.%2e/x'] }],
+    ['double encoded dot segments', { pages: ['/%252e%252e/x'] }],
+    ['encoded slash', { pages: ['/a%2fb'] }],
+    ['encoded backslash', { pages: ['/a%5cb'] }],
+    ['bad percent escape', { pages: ['/a%zz'] }],
+    ['raw backslash', { pages: ['/a\\b'] }],
     ['width not an integer', { widths: [500.5] }],
     ['width as string', { widths: ['500'] }],
   ])('rejects %s', (_name, over) => {
@@ -73,5 +83,29 @@ describe('parsePayload', () => {
 
   it('accepts the site root path', () => {
     expect(parse({}, { origin: 'https://web.shazamme.com', pathname: '/site/abc123' })).not.toBeNull();
+  });
+
+  it('accepts ordinary and percent-encoded page names', () => {
+    expect(parse({ pages: ['/', '/about-us', '/jobs/sales%20manager', '/a.b/c'] })).not.toBeNull();
+  });
+});
+
+describe('frameUrl', () => {
+  const base = 'https://web.shazamme.com/site/abc123';
+  const loc = { origin: 'https://web.shazamme.com' };
+
+  it('builds the frame URL for a page', () => {
+    expect(frameUrl(base, '/jobs', loc)).toBe('https://web.shazamme.com/site/abc123/jobs?preview=true&shz_qa_frame=1');
+    expect(frameUrl(base, '/', loc)).toBe('https://web.shazamme.com/site/abc123/?preview=true&shz_qa_frame=1');
+  });
+
+  it('refuses a URL that leaves the site once the browser normalises it', () => {
+    expect(frameUrl(base, '/../../site/OTHERID/home', loc)).toBeNull();
+    expect(frameUrl(base, '/%2e%2e/x', loc)).toBeNull();
+    expect(frameUrl(base, '/..', loc)).toBeNull();
+  });
+
+  it('refuses a different origin', () => {
+    expect(frameUrl(base, '/x', { origin: 'https://evil.example.com' })).toBeNull();
   });
 });

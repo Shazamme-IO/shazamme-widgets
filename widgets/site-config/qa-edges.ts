@@ -35,7 +35,7 @@ export function edgeMarginFaults(d: Dom, exempt: Exempt): Fault[] {
     const r = t.getBoundingClientRect();
     const right = d.iw - r.right;
     if (r.x < min - 0.5 || right < min - 0.5) {
-      out.push(fault('RQA-G', d.sel(t), `text ${Math.round(r.x)}px from the left and ${Math.round(right)}px from the right, needs ${min}px: ${d.snip(t)}`));
+      out.push(fault('RQA-G', d.sel(t), `text ${Math.round(r.x)}px from the left and ${Math.round(right)}px from the right, needs ${min}px: ${d.snip(t)}`, t));
     }
   });
   return out;
@@ -51,13 +51,13 @@ export function wordFaults(d: Dom, exempt: Exempt): Fault[] {
       return;
     }
     if (t.scrollWidth > t.clientWidth + SLACK_PX && t.clientWidth > 0) {
-      out.push(fault('RQA-C', d.sel(t), `word wider than its box: scrollWidth ${t.scrollWidth} > clientWidth ${t.clientWidth}: ${d.snip(t)}`));
+      out.push(fault('RQA-C', d.sel(t), `word wider than its box: scrollWidth ${t.scrollWidth} > clientWidth ${t.clientWidth}: ${d.snip(t)}`, t));
     }
     if (t.matches('a.dmButtonLink')) {
       const lh = parseFloat(d.cs(t).lineHeight) || DEFAULT_LINE_HEIGHT_PX;
       const span = t.querySelector('.text') || t;
       if (span.getBoundingClientRect().height > lh * WRAP_LINE_RATIO) {
-        out.push(fault('RQA-BTN', d.sel(t), `button label wraps onto more than one line: ${d.snip(t)}`));
+        out.push(fault('RQA-BTN', d.sel(t), `button label wraps onto more than one line: ${d.snip(t)}`, t));
       }
     }
   });

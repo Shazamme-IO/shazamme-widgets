@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // jsdom has no layout, so every box is mocked with getBoundingClientRect and styles are inline.
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { buttonFaults } from './qa-buttons';
 import { controlFaults } from './qa-controls';
 import { createDom, type Dom } from './qa-dom';
@@ -106,6 +106,49 @@ describe('RQA-V overlap', () => {
   });
 });
 
+describe('overlap cap and duplicates', () => {
+  it('says so with one RQA-TRUNCATED when a section has more than 300 elements', () => {
+    const sec = add('<section class="section" id="big"></section>');
+    for (let i = 0; i < 305; i++) place(add(`<p>row ${i}</p>`, sec), 0, i * 30, 300, 20);
+    const f = overlapFaults(viewport(1024));
+    const cut = f.filter((x) => x.rule === 'RQA-TRUNCATED');
+    expect(cut).toHaveLength(1);
+    expect(cut[0].detail).toBe('overlap check limited to 300 elements in section#big.section');
+    expect(f.filter((x) => x.rule === 'RQA-V')).toEqual([]);
+  });
+
+  it('reads each rect once per width', () => {
+    const sec = add('<section class="section"></section>');
+    const els = [0, 1, 2].map((i) => place(add(`<p>p${i}</p>`, sec), 0, i * 50, 100, 20));
+    const spies = els.map((el) => {
+      const orig = el.getBoundingClientRect;
+      const fn = vi.fn(orig);
+      el.getBoundingClientRect = fn;
+      return fn;
+    });
+    overlapFaults(viewport(1024));
+    const reads = spies.map((s) => s.mock.calls.length);
+    expect(Math.max(...reads)).toBeLessThanOrEqual(3);
+  });
+
+  it('measureDocument reports a clipped word-box once', () => {
+    const p = place(add('<p style="overflow-x:hidden;overflow-y:hidden">Cut</p>'), 0, 0, 100, 30);
+    define(p, { clientWidth: 100, scrollWidth: 180, clientHeight: 30, scrollHeight: 30 });
+    const m = measureDocument({ doc: document, win: window }, { checkFocus: false });
+    expect(m.faults.filter((f) => f.rule === 'RQA-C')).toHaveLength(1);
+    expect(m.faults.every((f) => !('node' in f))).toBe(true);
+  });
+
+  it('measureDocument skips RQA-FOCUS when focus cannot be checked', () => {
+    place(add('<button style="outline-style:none;outline-width:0">Menu</button>'), 0, 0, 100, 44);
+    const skipped = measureDocument({ doc: document, win: window }, { checkFocus: false });
+    expect(skipped.faults.some((f) => f.rule === 'RQA-FOCUS')).toBe(false);
+    const checked = measureDocument({ doc: document, win: window }, { checkFocus: true });
+    expect(checked.faults.some((f) => f.rule === 'RQA-FOCUS')).toBe(true);
+    expect(checked.listed).toEqual({ footerSmallTap: 0 });
+  });
+});
+
 describe('RQA-C clipped text', () => {
   it('passes when the content fits', () => {
     const p = place(add('<p style="overflow-x:hidden;overflow-y:hidden">Fits</p>'), 0, 0, 200, 40);
@@ -149,12 +192,12 @@ describe('RQA-T tap targets', () => {
     expect(tapFaults(viewport(1024), fresh()).faults).toEqual([]);
   });
 
-  it('lists small footer icons without counting them as faults', () => {
+  it('counts small footer icons as listed, not as faults', () => {
     const footer = add('<footer></footer>');
     place(add('<a href="/fb">fb</a>', footer), 0, 0, 24, 24);
     const r = tapFaults(viewport(1024), fresh());
     expect(r.faults).toEqual([]);
-    expect(r.footerSmall).toHaveLength(1);
+    expect(r.footerSmallTap).toBe(1);
   });
 
   it('counts a checkbox that passes once its label is included', () => {
@@ -199,6 +242,19 @@ describe('RQA-K controls', () => {
     expect(f).toHaveLength(1);
     expect(f[0].rule).toBe('RQA-K');
     expect(f[0].detail).toContain('contrast');
+  });
+
+  it('skips the contrast check when a colour is not rgb (oklch, color-mix)', () => {
+    const a = place(add('<a class="dmButtonLink" style="background-color:rgb(255,255,255);color:rgb(240,240,240)">Apply</a>'), 0, 0, 120, 48);
+    const d = viewport(1024);
+    const real = window.getComputedStyle.bind(window);
+    const spy = vi.spyOn(window, 'getComputedStyle').mockImplementation((el: Element) => {
+      const s = real(el);
+      return el === a ? new Proxy(s, { get: (t, k) => (k === 'color' ? 'oklch(0.9 0 0)' : (t as any)[k]) }) : s;
+    });
+    expect(controlFaults(d)).toEqual([]);
+    expect(buttonFaults(d).faults.some((f) => /contrast/.test(f.detail))).toBe(false);
+    spy.mockRestore();
   });
 
   it('fails a range input drawn as a filled pill', () => {

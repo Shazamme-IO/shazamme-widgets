@@ -1,12 +1,27 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { QA_PROBE_VERSION } from './qa-limits';
-import { runProbe, FRAME_QUERY, type RunnerEnv } from './qa-runner';
+import {
+  BATCH_SIZE,
+  DONE_TEXT,
+  FRAME_QUERY,
+  KEEP_IN_FRONT_TEXT,
+  landingProblem,
+  OPENER_CLOSED_TEXT,
+  RUN_DEADLINE_MS,
+  runProbe,
+  type RunnerEnv,
+} from './qa-runner';
 import { goodPayload } from './qa-test-helpers';
 import type { QaPayload } from './qa-types';
 
 const payload = goodPayload({ pages: ['/', '/jobs'], widths: [768, 320] }) as unknown as QaPayload;
-const clean = { faults: [], exempt: { carouselPeek: 0, thirdParty: 0, checkboxLabel: 0 }, buttons: { total: 2, failing: 0 } };
+const clean = {
+  faults: [],
+  exempt: { carouselPeek: 0, thirdParty: 0, checkboxLabel: 0 },
+  listed: { footerSmallTap: 0 },
+  buttons: { total: 2, failing: 0 },
+};
 
 function env(over: Partial<RunnerEnv> = {}) {
   const posted: { msg: any; origin: string }[] = [];
@@ -21,10 +36,14 @@ function env(over: Partial<RunnerEnv> = {}) {
     }),
     measure: vi.fn(() => clean),
     settle: () => Promise.resolve(),
+    now: () => 0,
+    inFront: () => true,
     ...over,
   };
   return { e, posted, remove, urls };
 }
+
+const status = () => document.getElementById('shz-qa-status')!.textContent;
 
 beforeEach(() => {
   document.body.innerHTML = '';
@@ -39,23 +58,44 @@ describe('runProbe', () => {
     expect(posted.every((p) => p.origin === 'https://mcp.shazamme.com')).toBe(true);
     expect(posted[0].msg).toMatchObject({ v: 1, run: payload.run, token: payload.token, probe: QA_PROBE_VERSION, page: '/' });
     expect(posted[0].msg.widths.map((w: any) => w.width)).toEqual([768, 320]);
+    expect(posted[0].msg.widths[0].listed).toEqual({ footerSmallTap: 0 });
     expect(posted[2].msg.errors).toEqual([]);
     expect(urls[0]).toBe(`https://web.shazamme.com/site/abc123/${FRAME_QUERY}`);
     expect(urls).toContain(`https://web.shazamme.com/site/abc123/jobs${FRAME_QUERY}`);
     expect(remove).toHaveBeenCalledTimes(4);
+    expect(status()).toBe(DONE_TEXT);
   });
 
-  it('shows progress, then the done message', async () => {
-    let seen = '';
-    const { e } = env({
-      measure: vi.fn(() => {
-        seen ||= document.getElementById('shz-qa-status')!.textContent ?? '';
-        return clean;
+  it('measures up to three widths of a page at once and shows exactly those widths', async () => {
+    const wide = goodPayload({ pages: ['/'], widths: [1920, 1440, 1300, 1200, 1100, 1024, 925] }) as unknown as QaPayload;
+    let live = 0;
+    let peak = 0;
+    const seen: (string | null)[] = [];
+    const { e, posted } = env({
+      openFrame: vi.fn(async () => {
+        seen.push(status());
+        live++;
+        peak = Math.max(peak, live);
+        await Promise.resolve();
+        return { ctx: { doc: document, win: window }, remove: () => void live-- };
       }),
     });
-    await runProbe(payload, e);
-    expect(seen).toBe('Checking page 1 of 2 at 768px');
-    expect(document.getElementById('shz-qa-status')!.textContent).toBe('Done, you can close this window');
+    await runProbe(wide, e);
+    expect(BATCH_SIZE).toBe(3);
+    expect(peak).toBe(3);
+    expect(seen).toContain('Checking page 1 of 1 at 1920, 1440, 1300px');
+    expect(seen).toContain('Checking page 1 of 1 at 925px');
+    expect(posted[0].msg.widths.map((w: any) => w.width)).toEqual([1920, 1440, 1300, 1200, 1100, 1024, 925]);
+  });
+
+  it('keeps the width order even when a later width finishes first', async () => {
+    const order = goodPayload({ pages: ['/'], widths: [768, 480, 320] }) as unknown as QaPayload;
+    let n = 0;
+    const { e, posted } = env({
+      settle: () => new Promise<void>((r) => setTimeout(r, [30, 10, 0][n++])),
+    });
+    await runProbe(order, e);
+    expect(posted[0].msg.widths.map((w: any) => w.width)).toEqual([768, 480, 320]);
   });
 
   it('leaves a width out and names it in errors when a page fails to load', async () => {
@@ -66,6 +106,20 @@ describe('runProbe', () => {
     await runProbe(payload, e);
     expect(posted[0].msg.widths.map((w: any) => w.width)).toEqual([768]);
     expect(posted[2].msg.errors).toEqual(['/ at 320px: load timeout']);
+  });
+
+  it('a redirected page is an error for that width, never measured as the page', async () => {
+    const measure = vi.fn(() => clean);
+    const { e, posted } = env({
+      measure,
+      openFrame: vi.fn((url: string) =>
+        url.includes('/jobs') ? Promise.reject(new Error('redirected to /site/abc123/login')) : Promise.resolve({ ctx: { doc: document, win: window }, remove: () => {} }),
+      ),
+    });
+    await runProbe(payload, e);
+    expect(posted[1].msg.widths).toEqual([]);
+    expect(posted[2].msg.errors).toEqual(['/jobs at 768px: redirected to /site/abc123/login', '/jobs at 320px: redirected to /site/abc123/login']);
+    expect(measure).toHaveBeenCalledTimes(2);
   });
 
   it('records a measuring crash as an error and still removes the frame', async () => {
@@ -79,11 +133,53 @@ describe('runProbe', () => {
     expect(remove).toHaveBeenCalledTimes(4);
   });
 
-  it('stops quietly when the opener window was closed', async () => {
+  it('when the window is not in front it skips focus, names every width in errors and tells the person', async () => {
+    const measure = vi.fn(() => clean);
+    const seen: (string | null)[] = [];
+    const { e, posted } = env({ measure, inFront: () => false, openFrame: vi.fn(async () => { seen.push(status()); return { ctx: { doc: document, win: window }, remove: () => {} }; }) });
+    await runProbe(payload, e);
+    expect(measure).toHaveBeenCalledWith(expect.anything(), { checkFocus: false });
+    expect(posted[2].msg.errors).toEqual([
+      '/ at 768px: window not in front, focus not checked',
+      '/ at 320px: window not in front, focus not checked',
+      '/jobs at 768px: window not in front, focus not checked',
+      '/jobs at 320px: window not in front, focus not checked',
+    ]);
+    expect(seen[0]).toContain(KEEP_IN_FRONT_TEXT);
+  });
+
+  it('checks focus when the window is in front', async () => {
+    const measure = vi.fn(() => clean);
+    await runProbe(payload, env({ measure }).e);
+    expect(measure).toHaveBeenCalledWith(expect.anything(), { checkFocus: true });
+  });
+
+  it('stops with a clear message when the opener closes mid-run', async () => {
     const { e, posted } = env();
-    (e.opener as { closed?: boolean }).closed = true;
+    let calls = 0;
+    e.openFrame = vi.fn(() => {
+      if (++calls === 2) (e.opener as { closed?: boolean }).closed = true;
+      return Promise.resolve({ ctx: { doc: document, win: window }, remove: () => {} });
+    });
     await runProbe(payload, e);
     expect(posted).toEqual([]);
+    expect(status()).toBe(OPENER_CLOSED_TEXT);
+    expect(status()).toBe('The Shazamme page was closed, so the results could not be sent. Close this window and start the check again.');
+  });
+
+  it('stops at the deadline, posts done and lists the pages not run', async () => {
+    let t = 0;
+    const { e, posted } = env({ now: () => t });
+    const origMeasure = e.measure;
+    e.measure = vi.fn((c, o) => {
+      t = RUN_DEADLINE_MS + 1;
+      return origMeasure(c, o);
+    });
+    const three = goodPayload({ pages: ['/', '/a', '/b'], widths: [768] }) as unknown as QaPayload;
+    await runProbe(three, e);
+    expect(posted.map((p) => p.msg.type)).toEqual(['shz-qa-page', 'shz-qa-done']);
+    expect(posted[1].msg.errors).toEqual(['time limit reached, pages not run: /a, /b']);
+    expect(status()).toBe(DONE_TEXT);
   });
 
   it('truncates a page with more than 200 faults', async () => {
@@ -92,5 +188,25 @@ describe('runProbe', () => {
     await runProbe(payload, e);
     expect(posted[0].msg.widths[0].faults).toHaveLength(201);
     expect(posted[0].msg.widths[0].faults[200].rule).toBe('RQA-TRUNCATED');
+  });
+});
+
+describe('landingProblem', () => {
+  const origin = 'https://web.shazamme.com';
+  const asked = 'https://web.shazamme.com/site/abc123/jobs?preview=true&shz_qa_frame=1';
+
+  it('accepts the requested page, ignoring trailing slashes', () => {
+    expect(landingProblem(asked, { origin, pathname: '/site/abc123/jobs' }, origin)).toBeNull();
+    expect(landingProblem(asked, { origin, pathname: '/site/abc123/jobs/' }, origin)).toBeNull();
+    expect(landingProblem('https://web.shazamme.com/site/abc123/?preview=true', { origin, pathname: '/site/abc123' }, origin)).toBeNull();
+  });
+
+  it('names where a redirect went', () => {
+    expect(landingProblem(asked, { origin, pathname: '/site/abc123/login' }, origin)).toBe('redirected to /site/abc123/login');
+  });
+
+  it('refuses another origin and an unreadable frame', () => {
+    expect(landingProblem(asked, { origin: 'https://evil.example.com', pathname: '/site/abc123/jobs' }, origin)).toBe('redirected to another site');
+    expect(landingProblem(asked, null, origin)).toBe('redirected to another site');
   });
 });

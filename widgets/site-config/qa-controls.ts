@@ -52,7 +52,8 @@ export function controlFaults(d: Dom): Fault[] {
   d.doc.querySelectorAll('input[type=range]').forEach((inp) => {
     if (!d.vis(inp) || d.hidden(inp)) return;
     const h = inp.getBoundingClientRect().height;
-    if (h > RANGE_MAX_FILLED_PX && alphaOf(d.cs(inp).backgroundColor) > 0.1) {
+    const fill = alphaOf(d.cs(inp).backgroundColor);
+    if (h > RANGE_MAX_FILLED_PX && fill !== null && fill > 0.1) {
       out.push(fault('RQA-K', d.sel(inp), `range input drawn as a filled pill, ${Math.round(h)}px tall`));
     }
   });

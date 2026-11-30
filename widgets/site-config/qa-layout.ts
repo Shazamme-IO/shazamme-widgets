@@ -48,13 +48,14 @@ export function gutterFaults(d: Dom): Fault[] {
       ? s.backgroundImage !== 'none' || !/^(rgba\(0, 0, 0, 0\)|transparent)$/.test(s.backgroundColor)
       : null;
     out.push(
-      fault('RQA-G', d.sel(el), `left ${Math.round(r.left)}, right ${Math.round(r.right)}, width ${Math.round(r.width)}, sectionBg ${sectionBg}: ${d.snip(el)}`),
+      fault('RQA-G', d.sel(el), `left ${Math.round(r.left)}, right ${Math.round(r.right)}, width ${Math.round(r.width)}, sectionBg ${sectionBg}: ${d.snip(el)}`, el),
     );
   });
   return out;
 }
 
 // RQA-V: overlaps between content elements inside one section; absolute/fixed layers and parent/child pairs are ignored.
+// Each element's rect is read once. A section over the cap is not silently cut: one RQA-TRUNCATED says so.
 export function overlapFaults(d: Dom): Fault[] {
   const content =
     '.widget-wrapper,p,h1,h2,h3,h4,h5,h6,img,a.dmButtonLink,button,input:not([type=hidden]),select,textarea,video,iframe';
@@ -67,15 +68,16 @@ export function overlapFaults(d: Dom): Fault[] {
     bySection.set(sec, list);
   });
   const out: Fault[] = [];
-  bySection.forEach((els) => {
-    const list = els.slice(0, OVERLAP_MAX_ELEMENTS);
+  bySection.forEach((els, sec) => {
+    if (els.length > OVERLAP_MAX_ELEMENTS) {
+      out.push(fault('RQA-TRUNCATED', d.sel(sec), `overlap check limited to ${OVERLAP_MAX_ELEMENTS} elements in ${d.sel(sec)}`));
+    }
+    const list = els.slice(0, OVERLAP_MAX_ELEMENTS).map((el) => ({ el, r: el.getBoundingClientRect() }));
     for (let i = 0; i < list.length; i++) {
       for (let j = i + 1; j < list.length; j++) {
-        const a = list[i];
-        const b = list[j];
+        const { el: a, r: ra } = list[i];
+        const { el: b, r: rb } = list[j];
         if (a.contains(b) || b.contains(a)) continue;
-        const ra = a.getBoundingClientRect();
-        const rb = b.getBoundingClientRect();
         const ox = Math.min(ra.right, rb.right) - Math.max(ra.left, rb.left);
         const oy = Math.min(ra.bottom, rb.bottom) - Math.max(ra.top, rb.top);
         if (ox > TOL && oy > TOL) {
@@ -103,10 +105,10 @@ export function clippedFaults(d: Dom, exempt: Exempt): Fault[] {
       const clipY = /(hidden|clip)/.test(s.overflowY);
       const clipX = /(hidden|clip)/.test(s.overflowX);
       if (clipY && el.clientHeight > 0 && el.scrollHeight > el.clientHeight + 2) {
-        out.push(fault('RQA-C', d.sel(el), `text cut off: scrollHeight ${el.scrollHeight} > clientHeight ${el.clientHeight}: ${d.snip(el)}`));
+        out.push(fault('RQA-C', d.sel(el), `text cut off: scrollHeight ${el.scrollHeight} > clientHeight ${el.clientHeight}: ${d.snip(el)}`, el));
       } else if (clipX && el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 2 && !/^(HTML|BODY|SECTION)$/.test(el.tagName)) {
         if (d.isCarouselBox(el)) exempt.carouselPeek++;
-        else out.push(fault('RQA-C', d.sel(el), `text cut off: scrollWidth ${el.scrollWidth} > clientWidth ${el.clientWidth}: ${d.snip(el)}`));
+        else out.push(fault('RQA-C', d.sel(el), `text cut off: scrollWidth ${el.scrollWidth} > clientWidth ${el.clientWidth}: ${d.snip(el)}`, el));
       }
       const secRight = sec ? sec.getBoundingClientRect().right : 0;
       const pastSection = !!sec && /^(P|H[1-6]|LI|A|BUTTON|LABEL)$/.test(el.tagName) && r.right > secRight + 2;
@@ -115,12 +117,12 @@ export function clippedFaults(d: Dom, exempt: Exempt): Fault[] {
         const t = track.getBoundingClientRect();
         if (r.top < t.top - 2 || r.bottom > t.bottom + 2) {
           // text cut top/bottom inside a slide is still a fault
-          out.push(fault('RQA-C', d.sel(el), `text cut inside carousel slide by ${Math.round(Math.max(t.top - r.top, r.bottom - t.bottom))}px: ${d.snip(el)}`));
+          out.push(fault('RQA-C', d.sel(el), `text cut inside carousel slide by ${Math.round(Math.max(t.top - r.top, r.bottom - t.bottom))}px: ${d.snip(el)}`, el));
         } else {
           exempt.carouselPeek++;
         }
       } else if (pastSection) {
-        out.push(fault('RQA-C', d.sel(el), `text ${Math.round(r.right - secRight)}px past its section's right edge: ${d.snip(el)}`));
+        out.push(fault('RQA-C', d.sel(el), `text ${Math.round(r.right - secRight)}px past its section's right edge: ${d.snip(el)}`, el));
       }
     });
   return out;
@@ -145,10 +147,10 @@ function unionBox(el: HTMLInputElement) {
 }
 
 // RQA-T: tap target under 44px. Inline links in running text are exempt; Google Maps is third party (counted);
-// footer icons under 32px are collected in `footerSmall` (listed, not counted as faults).
-export function tapFaults(d: Dom, exempt: Exempt): { faults: Fault[]; footerSmall: Fault[] } {
+// footer icons under 32px are not faults: they are counted in the per-width `listed.footerSmallTap`.
+export function tapFaults(d: Dom, exempt: Exempt): { faults: Fault[]; footerSmallTap: number } {
   const faults: Fault[] = [];
-  const footerSmall: Fault[] = [];
+  let footerSmallTap = 0;
   d.doc.querySelectorAll('a,button,input:not([type=hidden]),select,textarea,[role=button]').forEach((node) => {
     if (!d.vis(node) || d.hidden(node)) return;
     const inline =
@@ -175,10 +177,10 @@ export function tapFaults(d: Dom, exempt: Exempt): { faults: Fault[]; footerSmal
       detail += `; label ${lab}; AA ${r.width >= 24 && r.height >= 24}`;
     }
     const f = fault('RQA-T', d.sel(node), detail);
-    if (d.zone(node) === 'footer' && r.width < FOOTER_ICON_PX && r.height < FOOTER_ICON_PX) footerSmall.push(f);
+    if (d.zone(node) === 'footer' && r.width < FOOTER_ICON_PX && r.height < FOOTER_ICON_PX) footerSmallTap++;
     else faults.push(f);
   });
-  return { faults, footerSmall };
+  return { faults, footerSmallTap };
 }
 
 // RQA-S: text under 14px at widths below 768.

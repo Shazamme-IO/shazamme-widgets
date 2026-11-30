@@ -10,8 +10,38 @@ export function clip(value: unknown, max = MAX_FIELD_CHARS): string {
   return text.length > max ? text.slice(0, max) : text;
 }
 
-export function fault(rule: string, element: unknown, detail: unknown): Fault {
-  return { rule, element: clip(element), detail: clip(detail) };
+export function fault(rule: string, element: unknown, detail: unknown, node?: Element): Fault {
+  const f: Fault = { rule, element: clip(element), detail: clip(detail) };
+  if (node) f.node = node;
+  return f;
+}
+
+// Drop the internal element reference: a DOM node cannot be posted, and must not be.
+export function stripNodes(faults: Fault[]): Fault[] {
+  return faults.map((f) => fault(f.rule, f.element, f.detail));
+}
+
+// The same element reported twice for the same rule at one width (e.g. RQA-C from two checks, RQA-G from two
+// checks) is one fault; the second detail is appended so nothing is lost, and the 200 cap is not eaten.
+export function dedupeFaults(faults: Fault[]): Fault[] {
+  const seen = new Map<string, Map<Element, Fault>>();
+  const out: Fault[] = [];
+  for (const f of faults) {
+    if (!f.node) {
+      out.push(f);
+      continue;
+    }
+    const perRule = seen.get(f.rule) ?? new Map<Element, Fault>();
+    seen.set(f.rule, perRule);
+    const first = perRule.get(f.node);
+    if (!first) {
+      perRule.set(f.node, f);
+      out.push(f);
+    } else if (!first.detail.includes(f.detail)) {
+      first.detail = clip(`${first.detail}; ${f.detail}`);
+    }
+  }
+  return out;
 }
 
 // At most 200 faults per page and width, then one RQA-TRUNCATED saying how many were cut.
@@ -37,6 +67,7 @@ export function pageMessage(payload: QaPayload, page: string, widths: WidthResul
       width: w.width,
       faults: limitFaults(w.faults),
       exempt: w.exempt,
+      listed: w.listed,
       buttons: w.buttons,
     })),
   };

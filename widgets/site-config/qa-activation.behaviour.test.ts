@@ -40,8 +40,9 @@ describe('site-config QA activation (built bundle)', () => {
 
     expect(window.location.hash).toBe('');
     expect(window.location.search).toBe('?preview=true');
-    expect(document.getElementById('shz-qa-status')?.textContent).toBe('Checking page 1 of 2 at 1920px');
-    const frame = document.querySelector('iframe') as HTMLIFrameElement;
+    expect(document.getElementById('shz-qa-status')?.textContent).toMatch(/^Checking page 1 of 2 at 1920, 768, 320px/);
+    expect(document.querySelectorAll('iframe')).toHaveLength(3);
+    const frame = document.querySelectorAll('iframe')[0] as HTMLIFrameElement;
     expect(frame.getAttribute('src')).toBe('https://web.shazamme.com/site/abc123/?preview=true&shz_qa_frame=1');
     expect(frame.style.width).toBe('1920px');
     expect(frame.style.height).toBe('900px');
