@@ -35,6 +35,7 @@ function env(over: Partial<RunnerEnv> = {}) {
       return Promise.resolve({ ctx: { doc: document, win: window }, remove });
     }),
     measure: vi.fn(() => clean),
+    measureFocus: vi.fn(() => []),
     settle: () => Promise.resolve(),
     now: () => 0,
     inFront: () => true,
@@ -133,25 +134,40 @@ describe('runProbe', () => {
     expect(remove).toHaveBeenCalledTimes(4);
   });
 
-  it('when the window is not in front it skips focus, names every width in errors and tells the person', async () => {
-    const measure = vi.fn(() => clean);
+  it('when the window is not in front it skips focus and reports ONE error per page', async () => {
+    const measureFocus = vi.fn(() => []);
     const seen: (string | null)[] = [];
-    const { e, posted } = env({ measure, inFront: () => false, openFrame: vi.fn(async () => { seen.push(status()); return { ctx: { doc: document, win: window }, remove: () => {} }; }) });
+    const { e, posted } = env({ measureFocus, inFront: () => false, openFrame: vi.fn(async () => { seen.push(status()); return { ctx: { doc: document, win: window }, remove: () => {} }; }) });
     await runProbe(payload, e);
-    expect(measure).toHaveBeenCalledWith(expect.anything(), { checkFocus: false });
+    expect(measureFocus).not.toHaveBeenCalled();
     expect(posted[2].msg.errors).toEqual([
-      '/ at 768px: window not in front, focus not checked',
-      '/ at 320px: window not in front, focus not checked',
-      '/jobs at 768px: window not in front, focus not checked',
-      '/jobs at 320px: window not in front, focus not checked',
+      '/: window not in front at 768, 320px, focus not checked',
+      '/jobs: window not in front at 768, 320px, focus not checked',
     ]);
     expect(seen[0]).toContain(KEEP_IN_FRONT_TEXT);
   });
 
+  it('runs the focus check serially, one frame at a time, after the batch is measured', async () => {
+    const log: string[] = [];
+    const wide = goodPayload({ pages: ['/'], widths: [768, 650, 480] }) as unknown as QaPayload;
+    let n = 0;
+    const { e, posted } = env({
+      openFrame: vi.fn(async () => {
+        const id = ++n;
+        return { ctx: { doc: document, win: window, id } as any, remove: () => log.push(`remove${id}`) };
+      }),
+      measure: vi.fn((c: any) => { log.push(`measure${c.id}`); return clean; }),
+      measureFocus: vi.fn((c: any) => { log.push(`focus${c.id}`); return [{ rule: 'RQA-FOCUS', element: 'a', detail: `f${c.id}` }]; }),
+    });
+    await runProbe(wide, e);
+    expect(log).toEqual(['measure1', 'measure2', 'measure3', 'focus1', 'remove1', 'focus2', 'remove2', 'focus3', 'remove3']);
+    expect(posted[0].msg.widths.map((w: any) => w.faults.map((f: any) => f.detail))).toEqual([['f1'], ['f2'], ['f3']]);
+  });
+
   it('checks focus when the window is in front', async () => {
-    const measure = vi.fn(() => clean);
-    await runProbe(payload, env({ measure }).e);
-    expect(measure).toHaveBeenCalledWith(expect.anything(), { checkFocus: true });
+    const measureFocus = vi.fn(() => []);
+    await runProbe(payload, env({ measureFocus }).e);
+    expect(measureFocus).toHaveBeenCalledTimes(4);
   });
 
   it('stops with a clear message when the opener closes mid-run', async () => {
@@ -167,19 +183,32 @@ describe('runProbe', () => {
     expect(status()).toBe('The Shazamme page was closed, so the results could not be sent. Close this window and start the check again.');
   });
 
-  it('stops at the deadline, posts done and lists the pages not run', async () => {
+  it('a deadline before any width is measured posts no page message and lists the page', async () => {
     let t = 0;
     const { e, posted } = env({ now: () => t });
     const origMeasure = e.measure;
-    e.measure = vi.fn((c, o) => {
-      t = RUN_DEADLINE_MS + 1;
-      return origMeasure(c, o);
-    });
+    e.measure = vi.fn((c) => origMeasure(c));
+    let pages = 0;
+    e.opener = { postMessage: (msg: any, origin: string) => { posted.push({ msg, origin }); if (msg.type === 'shz-qa-page' && ++pages === 1) t = RUN_DEADLINE_MS + 1; } };
     const three = goodPayload({ pages: ['/', '/a', '/b'], widths: [768] }) as unknown as QaPayload;
     await runProbe(three, e);
     expect(posted.map((p) => p.msg.type)).toEqual(['shz-qa-page', 'shz-qa-done']);
     expect(posted[1].msg.errors).toEqual(['time limit reached, pages not run: /a, /b']);
     expect(status()).toBe(DONE_TEXT);
+  });
+
+  it('a deadline part way through a page names the widths not measured', async () => {
+    let t = 0;
+    const { e, posted } = env({ now: () => t });
+    e.measure = vi.fn(() => {
+      t = RUN_DEADLINE_MS + 1;
+      return clean;
+    });
+    const p = goodPayload({ pages: ['/', '/a'], widths: [1920, 1440, 1300, 1200] }) as unknown as QaPayload;
+    await runProbe(p, e);
+    expect(posted[0].msg.widths.map((w: any) => w.width)).toEqual([1920, 1440, 1300]);
+    expect(posted.map((x) => x.msg.type)).toEqual(['shz-qa-page', 'shz-qa-done']);
+    expect(posted[1].msg.errors).toEqual(['/: time limit reached, widths not measured: 1200px', 'time limit reached, pages not run: /a']);
   });
 
   it('truncates a page with more than 200 faults', async () => {
@@ -198,6 +227,12 @@ describe('landingProblem', () => {
   it('accepts the requested page, ignoring trailing slashes', () => {
     expect(landingProblem(asked, { origin, pathname: '/site/abc123/jobs' }, origin)).toBeNull();
     expect(landingProblem(asked, { origin, pathname: '/site/abc123/jobs/' }, origin)).toBeNull();
+    expect(landingProblem(asked, { origin, pathname: '/Site/ABC123/Jobs' }, origin)).toBeNull();
+    expect(landingProblem(asked, { origin, pathname: '/site/abc123/jobs/index' }, origin)).toBeNull();
+    const home = 'https://web.shazamme.com/site/abc123/?preview=true';
+    expect(landingProblem(home, { origin, pathname: '/site/abc123/home' }, origin)).toBeNull();
+    expect(landingProblem(home, { origin, pathname: '/site/abc123/' }, origin)).toBeNull();
+    expect(landingProblem(home, { origin, pathname: '/site/abc123/login' }, origin)).toBe('redirected to /site/abc123/login');
     expect(landingProblem('https://web.shazamme.com/site/abc123/?preview=true', { origin, pathname: '/site/abc123' }, origin)).toBeNull();
   });
 

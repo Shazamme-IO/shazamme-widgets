@@ -30,23 +30,24 @@ function decodeBase64Url(text: string): string | null {
   }
 }
 
-// A segment is unsafe if, after up to three rounds of percent-decoding, it is a dot segment or hides a
-// slash, backslash or control character (so %2e%2e, %252e%252e, %2f and %5c are all refused).
+// A segment is unsafe if it, or any successful percent-decoding of it (up to three rounds), is a dot
+// segment or contains a slash, backslash or control character. A malformed escape in the raw path is
+// refused; a decode error on a later round (`100%25-guaranteed` -> `100%-guaranteed`) is just a literal %.
 function isSafeSegment(segment: string): boolean {
   let current = segment;
-  for (let i = 0; i <= MAX_DECODE_ROUNDS; i++) {
+  for (let round = 0; round <= MAX_DECODE_ROUNDS; round++) {
     if (current === '.' || current === '..') return false;
     if (/[/\\\u0000-\u001f]/.test(current)) return false;
     let next: string;
     try {
       next = decodeURIComponent(current);
     } catch {
-      return false;
+      return round > 0;
     }
     if (next === current) return true;
     current = next;
   }
-  return false;
+  return true;
 }
 
 function isValidPage(page: unknown): page is string {

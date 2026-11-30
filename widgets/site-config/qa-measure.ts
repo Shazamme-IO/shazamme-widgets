@@ -15,13 +15,20 @@ export interface Measurement {
   buttons: ButtonStats;
 }
 
-export interface MeasureOptions {
-  // False when the window is not in front: element.focus() then shows no :focus styles, so RQA-FOCUS is skipped.
-  checkFocus: boolean;
+// RQA-FOCUS for one frame. Run it on its own, one frame at a time with that frame's window focused, and only
+// while the pop-up is in front (element.focus() shows no :focus styles otherwise): sibling frames would
+// disturb each other's focus.
+export function measureFocus(ctx: MeasureCtx): Fault[] {
+  try {
+    ctx.win.focus();
+  } catch {
+    // focusing the frame window is best effort
+  }
+  return stripNodes(focusFaults(createDom(ctx)));
 }
 
-// One pass over a loaded document at its current width. RQA-FOCUS runs last because focusing can change page state.
-export function measureDocument(ctx: MeasureCtx, options: MeasureOptions = { checkFocus: true }): Measurement {
+// One pass over a loaded document at its current width, without RQA-FOCUS (see measureFocus).
+export function measureDocument(ctx: MeasureCtx): Measurement {
   const d = createDom(ctx);
   const exempt: Exempt = { carouselPeek: 0, thirdParty: 0, checkboxLabel: 0 };
   const tap = tapFaults(d, exempt);
@@ -38,7 +45,6 @@ export function measureDocument(ctx: MeasureCtx, options: MeasureOptions = { che
     ...wordFaults(d, exempt),
     ...widgetFaults(d),
     ...btn.faults,
-    ...(options.checkFocus ? focusFaults(d) : []),
   ];
   return {
     faults: stripNodes(dedupeFaults(faults)),

@@ -57,7 +57,8 @@ describe('parsePayload', () => {
     ['double encoded dot segments', { pages: ['/%252e%252e/x'] }],
     ['encoded slash', { pages: ['/a%2fb'] }],
     ['encoded backslash', { pages: ['/a%5cb'] }],
-    ['bad percent escape', { pages: ['/a%zz'] }],
+    ['bad percent escape in the raw path', { pages: ['/a%zz'] }],
+    ['dot segment hidden behind a later round', { pages: ['/%252e%252e%252f'] }],
     ['raw backslash', { pages: ['/a\\b'] }],
     ['width not an integer', { widths: [500.5] }],
     ['width as string', { widths: ['500'] }],
@@ -86,7 +87,7 @@ describe('parsePayload', () => {
   });
 
   it('accepts ordinary and percent-encoded page names', () => {
-    expect(parse({ pages: ['/', '/about-us', '/jobs/sales%20manager', '/a.b/c'] })).not.toBeNull();
+    expect(parse({ pages: ['/', '/about-us', '/jobs/sales%20manager', '/a.b/c', '/100%25-guaranteed'] })).not.toBeNull();
   });
 });
 

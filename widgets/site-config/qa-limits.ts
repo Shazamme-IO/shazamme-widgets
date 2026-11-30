@@ -24,21 +24,23 @@ export function stripNodes(faults: Fault[]): Fault[] {
 // The same element reported twice for the same rule at one width (e.g. RQA-C from two checks, RQA-G from two
 // checks) is one fault; the second detail is appended so nothing is lost, and the 200 cap is not eaten.
 export function dedupeFaults(faults: Fault[]): Fault[] {
-  const seen = new Map<string, Map<Element, Fault>>();
+  const seen = new Map<string, Map<Element, number>>();
   const out: Fault[] = [];
   for (const f of faults) {
     if (!f.node) {
       out.push(f);
       continue;
     }
-    const perRule = seen.get(f.rule) ?? new Map<Element, Fault>();
+    const perRule = seen.get(f.rule) ?? new Map<Element, number>();
     seen.set(f.rule, perRule);
-    const first = perRule.get(f.node);
-    if (!first) {
-      perRule.set(f.node, f);
+    const at = perRule.get(f.node);
+    if (at === undefined) {
+      perRule.set(f.node, out.length);
       out.push(f);
-    } else if (!first.detail.includes(f.detail)) {
-      first.detail = clip(`${first.detail}; ${f.detail}`);
+    } else if (!out[at].detail.includes(f.detail)) {
+      const joined = `${out[at].detail}; ${f.detail}`;
+      const detail = joined.length > MAX_FIELD_CHARS ? `${joined.slice(0, MAX_FIELD_CHARS - 1)}…` : joined;
+      out[at] = { ...out[at], detail };
     }
   }
   return out;

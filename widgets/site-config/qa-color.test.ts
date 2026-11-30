@@ -8,6 +8,15 @@ describe('colour parsing never guesses', () => {
     expect(parseColor('rgb(10 20 30 / 50%)')).toEqual({ rgb: [10, 20, 30], alpha: 0.5 });
   });
 
+  it('parses percentage channels and clamps alpha to 0..1', () => {
+    expect(parseColor('rgb(100% 0% 0%)')).toEqual({ rgb: [255, 0, 0], alpha: 1 });
+    expect(parseColor('rgb(50%, 50%, 50%)')?.rgb[0]).toBeCloseTo(127.5);
+    expect(parseColor('rgba(0, 0, 0, 1.5)')?.alpha).toBe(1);
+    expect(parseColor('rgba(0, 0, 0, -0.2)')?.alpha).toBe(0);
+    expect(parseColor('rgb(0 0 0 / 250%)')?.alpha).toBe(1);
+    expect(parseColor('rgb(300, -5, 0)')?.rgb).toEqual([255, 0, 0]);
+  });
+
   it('treats transparent as known and fully transparent', () => {
     expect(alphaOf('rgba(0, 0, 0, 0)')).toBe(0);
     expect(alphaOf('transparent')).toBe(0);

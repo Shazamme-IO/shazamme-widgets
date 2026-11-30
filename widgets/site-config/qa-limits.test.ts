@@ -92,4 +92,14 @@ describe('limits', () => {
     expect(clean.every((f) => !('node' in f))).toBe(true);
     expect(() => structuredClone(clean)).not.toThrow();
   });
+
+  it('dedupe does not mutate the original fault and ends a clipped detail with an ellipsis', () => {
+    const el = document.createElement('p');
+    const first = fault('RQA-C', 'p', 'a'.repeat(480), el);
+    const out = dedupeFaults([first, fault('RQA-C', 'p', 'b'.repeat(100), el)]);
+    expect(first.detail).toBe('a'.repeat(480));
+    expect(out[0]).not.toBe(first);
+    expect(out[0].detail).toHaveLength(500);
+    expect(out[0].detail.endsWith('…')).toBe(true);
+  });
 });

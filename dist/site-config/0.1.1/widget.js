@@ -1,5 +1,5 @@
 /* shazamme-widgets — shazamme-widgets v0.1.1
- * Build 27b33ab6028e. Registers window.ShazammeWidget["<name>"].
+ * Build f7592abddd5f. Registers window.ShazammeWidget["<name>"].
  */
 
 var __shazWidgetExport = (() => {
@@ -92,12 +92,14 @@ var __shazWidgetExport = (() => {
       }
       const perRule = (_a = seen.get(f.rule)) != null ? _a : /* @__PURE__ */ new Map();
       seen.set(f.rule, perRule);
-      const first = perRule.get(f.node);
-      if (!first) {
-        perRule.set(f.node, f);
+      const at = perRule.get(f.node);
+      if (at === void 0) {
+        perRule.set(f.node, out.length);
         out.push(f);
-      } else if (!first.detail.includes(f.detail)) {
-        first.detail = clip(`${first.detail}; ${f.detail}`);
+      } else if (!out[at].detail.includes(f.detail)) {
+        const joined = `${out[at].detail}; ${f.detail}`;
+        const detail = joined.length > MAX_FIELD_CHARS ? `${joined.slice(0, MAX_FIELD_CHARS - 1)}\u2026` : joined;
+        out[at] = { ...out[at], detail };
       }
     }
     return out;
@@ -169,19 +171,19 @@ var __shazWidgetExport = (() => {
   }
   function isSafeSegment(segment) {
     let current = segment;
-    for (let i = 0; i <= MAX_DECODE_ROUNDS; i++) {
+    for (let round = 0; round <= MAX_DECODE_ROUNDS; round++) {
       if (current === "." || current === "..") return false;
       if (/[/\\\u0000-\u001f]/.test(current)) return false;
       let next;
       try {
         next = decodeURIComponent(current);
       } catch (e) {
-        return false;
+        return round > 0;
       }
       if (next === current) return true;
       current = next;
     }
-    return false;
+    return true;
   }
   function isValidPage(page) {
     return typeof page === "string" && page.startsWith("/") && !page.includes("//") && !page.includes("://") && !BAD_PAGE_CHARS_RE.test(page) && page.split("/").every(isSafeSegment);
@@ -249,10 +251,13 @@ var __shazWidgetExport = (() => {
     if (!m) return null;
     const v = m[1].split(/[,/]|\s+/).map((x) => x.trim()).filter(Boolean);
     if (v.length !== 3 && v.length !== 4) return null;
-    const nums = v.map((x) => /^-?\d*\.?\d+(e-?\d+)?%?$/i.test(x) ? parseFloat(x) : NaN);
-    if (nums.some((n) => Number.isNaN(n)) || v.slice(0, 3).some((x) => x.endsWith("%"))) return null;
-    const alpha = v.length === 4 ? v[3].endsWith("%") ? nums[3] / 100 : nums[3] : 1;
-    return { rgb: [nums[0], nums[1], nums[2]], alpha };
+    const NUM_RE = /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?%?$/;
+    if (!v.every((x) => NUM_RE.test(x))) return null;
+    const clamp = (n, max) => Math.min(max, Math.max(0, n));
+    const channel = (x) => clamp(x.endsWith("%") ? parseFloat(x) / 100 * 255 : parseFloat(x), 255);
+    const alphaOfToken = (x) => clamp(x.endsWith("%") ? parseFloat(x) / 100 : parseFloat(x), 1);
+    const alpha = v.length === 4 ? alphaOfToken(v[3]) : 1;
+    return { rgb: [channel(v[0]), channel(v[1]), channel(v[2])], alpha };
   }
   function alphaOf(c) {
     var _a, _b;
@@ -634,10 +639,9 @@ var __shazWidgetExport = (() => {
       bySection.set(sec, list);
     });
     const out = [];
+    const limited = [];
     bySection.forEach((els, sec) => {
-      if (els.length > OVERLAP_MAX_ELEMENTS) {
-        out.push(fault("RQA-TRUNCATED", d.sel(sec), `overlap check limited to ${OVERLAP_MAX_ELEMENTS} elements in ${d.sel(sec)}`));
-      }
+      if (els.length > OVERLAP_MAX_ELEMENTS) limited.push(d.sel(sec));
       const list = els.slice(0, OVERLAP_MAX_ELEMENTS).map((el) => ({ el, r: el.getBoundingClientRect() }));
       for (let i = 0; i < list.length; i++) {
         for (let j = i + 1; j < list.length; j++) {
@@ -654,6 +658,9 @@ var __shazWidgetExport = (() => {
         }
       }
     });
+    if (limited.length) {
+      out.push(fault("RQA-TRUNCATED", limited[0], `overlap check limited to ${OVERLAP_MAX_ELEMENTS} elements in ${limited.join(", ")}`));
+    }
     return out;
   }
   function clippedFaults(d, exempt) {
@@ -980,7 +987,14 @@ var __shazWidgetExport = (() => {
   }
 
   // widgets/site-config/qa-measure.ts
-  function measureDocument(ctx, options = { checkFocus: true }) {
+  function measureFocus(ctx) {
+    try {
+      ctx.win.focus();
+    } catch (e) {
+    }
+    return stripNodes(focusFaults(createDom(ctx)));
+  }
+  function measureDocument(ctx) {
     const d = createDom(ctx);
     const exempt = { carouselPeek: 0, thirdParty: 0, checkboxLabel: 0 };
     const tap = tapFaults(d, exempt);
@@ -996,8 +1010,7 @@ var __shazWidgetExport = (() => {
       ...edgeMarginFaults(d, exempt),
       ...wordFaults(d, exempt),
       ...widgetFaults(d),
-      ...btn.faults,
-      ...options.checkFocus ? focusFaults(d) : []
+      ...btn.faults
     ];
     return {
       faults: stripNodes(dedupeFaults(faults)),
@@ -1022,11 +1035,14 @@ var __shazWidgetExport = (() => {
   var KEEP_IN_FRONT_TEXT = "Keep this window in front";
   var DONE_TEXT = "Done, you can close this window";
   var sleep = (ms) => new Promise((res) => setTimeout(res, ms));
-  var trimSlash = (p) => p.replace(/\/+$/, "") || "/";
+  function canonicalPath(p) {
+    const lower = p.toLowerCase().replace(/\/+$/, "").replace(/\/index$/, "").replace(/\/+$/, "");
+    return (lower || "/").replace(/^(\/site\/[^/]+)\/home$/, "$1");
+  }
   function landingProblem(requestedUrl, landed, currentOrigin) {
     if (!landed || landed.origin !== currentOrigin) return "redirected to another site";
-    const wanted = trimSlash(new URL(requestedUrl).pathname);
-    return trimSlash(landed.pathname) === wanted ? null : `redirected to ${landed.pathname}`;
+    const wanted = canonicalPath(new URL(requestedUrl).pathname);
+    return canonicalPath(landed.pathname) === wanted ? null : `redirected to ${landed.pathname}`;
   }
   function landedLocation(win) {
     try {
@@ -1094,6 +1110,7 @@ var __shazWidgetExport = (() => {
       opener,
       openFrame: (url, width) => openFrame(win.document, url, width),
       measure: measureDocument,
+      measureFocus,
       settle: () => sleep(SETTLE_MS),
       now: () => Date.now(),
       inFront: () => win.document.hasFocus()
@@ -1112,21 +1129,31 @@ var __shazWidgetExport = (() => {
       frame = await env.openFrame(url, width);
       await env.settle();
       await lazyScroll(frame.ctx);
-      const inFront = env.inFront();
-      const m = env.measure(frame.ctx, { checkFocus: inFront });
-      const result = { width, faults: m.faults, exempt: m.exempt, listed: m.listed, buttons: m.buttons };
-      return { result, errors: inFront ? [] : [`${page} at ${width}px: window not in front, focus not checked`] };
+      const m = env.measure(frame.ctx);
+      return { width, frame, result: { width, faults: m.faults, exempt: m.exempt, listed: m.listed, buttons: m.buttons } };
     } catch (e) {
-      return { errors: [`${page} at ${width}px: ${reason(e)}`] };
-    } finally {
       frame == null ? void 0 : frame.remove();
+      return { width, error: `${page} at ${width}px: ${reason(e)}` };
     }
   }
-  function notRunError(pages) {
-    const shown = pages.slice(0, MAX_LISTED_PAGES).join(", ");
-    const more = pages.length > MAX_LISTED_PAGES ? ` and ${pages.length - MAX_LISTED_PAGES} more` : "";
-    return `time limit reached, pages not run: ${shown}${more}`;
+  function focusPass(env, outcome) {
+    const { frame, result } = outcome;
+    if (!frame || !result) return true;
+    try {
+      if (!env.inFront()) return false;
+      result.faults = [...result.faults, ...env.measureFocus(frame.ctx)];
+      return true;
+    } catch (e) {
+      outcome.error = `focus check failed: ${reason(e)}`;
+      return true;
+    } finally {
+      frame.remove();
+    }
   }
+  var listPages = (pages) => {
+    const shown = pages.slice(0, MAX_LISTED_PAGES).join(", ");
+    return pages.length > MAX_LISTED_PAGES ? `${shown} and ${pages.length - MAX_LISTED_PAGES} more` : shown;
+  };
   async function runProbe(payload, env) {
     const errors = [];
     const total = payload.pages.length;
@@ -1139,27 +1166,42 @@ var __shazWidgetExport = (() => {
     for (let i = 0; i < total && notRun.length === 0; i++) {
       const page = payload.pages[i];
       const byWidth = /* @__PURE__ */ new Map();
-      for (const batch of chunk(payload.widths, BATCH_SIZE)) {
+      const notFront = [];
+      let unmeasured = [];
+      const batches = chunk(payload.widths, BATCH_SIZE);
+      for (let b = 0; b < batches.length; b++) {
+        const batch = batches[b];
         if (env.opener.closed) return stopClosed();
         if (overdue()) {
-          notRun = payload.pages.slice(i + 1);
-          errors.push(`${page}: time limit reached before all widths were measured`);
+          unmeasured = batches.slice(b).flat();
           break;
         }
         const hint = env.inFront() ? "" : `. ${KEEP_IN_FRONT_TEXT}`;
         showStatus(env.doc, `Checking page ${i + 1} of ${total} at ${batch.join(", ")}px${hint}`);
         const outcomes = await Promise.all(batch.map((w) => measureWidth(env, payload, page, w)));
-        outcomes.forEach((o, k) => {
-          errors.push(...o.errors);
-          if (o.result) byWidth.set(batch[k], o.result);
-        });
+        for (const o of outcomes) {
+          if (!focusPass(env, o)) notFront.push(o.width);
+          if (o.error) errors.push(o.error);
+          if (o.result) byWidth.set(o.width, o.result);
+        }
       }
       if (env.opener.closed) return stopClosed();
+      if (notFront.length) {
+        errors.push(`${page}: window not in front at ${notFront.sort((x, y) => y - x).join(", ")}px, focus not checked`);
+      }
+      if (unmeasured.length && byWidth.size === 0) {
+        notRun = payload.pages.slice(i);
+        break;
+      }
+      if (unmeasured.length) {
+        errors.push(`${page}: time limit reached, widths not measured: ${unmeasured.join(", ")}px`);
+        notRun = payload.pages.slice(i + 1);
+      }
       const results = payload.widths.flatMap((w) => byWidth.has(w) ? [byWidth.get(w)] : []);
       env.opener.postMessage(pageMessage(payload, page, results), payload.origin);
       if (notRun.length === 0 && overdue() && i + 1 < total) notRun = payload.pages.slice(i + 1);
     }
-    if (notRun.length) errors.push(notRunError(notRun));
+    if (notRun.length) errors.push(`time limit reached, pages not run: ${listPages(notRun)}`);
     if (env.opener.closed) return stopClosed();
     env.opener.postMessage(doneMessage(payload, errors), payload.origin);
     showStatus(env.doc, DONE_TEXT);

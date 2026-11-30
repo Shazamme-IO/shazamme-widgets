@@ -7,7 +7,7 @@ import { createDom, type Dom } from './qa-dom';
 import { edgeMarginFaults, wordFaults } from './qa-edges';
 import { focusFaults } from './qa-focus';
 import { clippedFaults, gutterFaults, overflowFaults, overlapFaults, smallTextFaults, tapFaults } from './qa-layout';
-import { measureDocument } from './qa-measure';
+import { measureDocument, measureFocus } from './qa-measure';
 import { widgetFaults } from './qa-widgets';
 import type { Exempt } from './qa-types';
 
@@ -134,18 +134,29 @@ describe('overlap cap and duplicates', () => {
   it('measureDocument reports a clipped word-box once', () => {
     const p = place(add('<p style="overflow-x:hidden;overflow-y:hidden">Cut</p>'), 0, 0, 100, 30);
     define(p, { clientWidth: 100, scrollWidth: 180, clientHeight: 30, scrollHeight: 30 });
-    const m = measureDocument({ doc: document, win: window }, { checkFocus: false });
+    const m = measureDocument({ doc: document, win: window });
     expect(m.faults.filter((f) => f.rule === 'RQA-C')).toHaveLength(1);
     expect(m.faults.every((f) => !('node' in f))).toBe(true);
   });
 
-  it('measureDocument skips RQA-FOCUS when focus cannot be checked', () => {
+  it('measureDocument never runs RQA-FOCUS; measureFocus does, on its own', () => {
     place(add('<button style="outline-style:none;outline-width:0">Menu</button>'), 0, 0, 100, 44);
-    const skipped = measureDocument({ doc: document, win: window }, { checkFocus: false });
-    expect(skipped.faults.some((f) => f.rule === 'RQA-FOCUS')).toBe(false);
-    const checked = measureDocument({ doc: document, win: window }, { checkFocus: true });
-    expect(checked.faults.some((f) => f.rule === 'RQA-FOCUS')).toBe(true);
-    expect(checked.listed).toEqual({ footerSmallTap: 0 });
+    const m = measureDocument({ doc: document, win: window });
+    expect(m.faults.some((f) => f.rule === 'RQA-FOCUS')).toBe(false);
+    expect(m.listed).toEqual({ footerSmallTap: 0 });
+    const focus = measureFocus({ doc: document, win: window });
+    expect(focus.map((f) => f.rule)).toEqual(['RQA-FOCUS']);
+    expect(focus.every((f) => !('node' in f))).toBe(true);
+  });
+
+  it('aggregates every over-cap section into one RQA-TRUNCATED', () => {
+    for (const id of ['s1', 's2']) {
+      const sec = add(`<section class="section" id="${id}"></section>`);
+      for (let i = 0; i < 302; i++) place(add(`<p>row ${i}</p>`, sec), 0, i * 30, 300, 20);
+    }
+    const cut = overlapFaults(viewport(1024)).filter((x) => x.rule === 'RQA-TRUNCATED');
+    expect(cut).toHaveLength(1);
+    expect(cut[0].detail).toBe('overlap check limited to 300 elements in section#s1.section, section#s2.section');
   });
 });
 

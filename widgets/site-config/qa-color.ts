@@ -18,10 +18,13 @@ export function parseColor(c: string): ParsedColor | null {
   if (!m) return null;
   const v = m[1].split(/[,/]|\s+/).map((x) => x.trim()).filter(Boolean);
   if (v.length !== 3 && v.length !== 4) return null;
-  const nums = v.map((x) => (/^-?\d*\.?\d+(e-?\d+)?%?$/i.test(x) ? parseFloat(x) : NaN));
-  if (nums.some((n) => Number.isNaN(n)) || v.slice(0, 3).some((x) => x.endsWith('%'))) return null;
-  const alpha = v.length === 4 ? (v[3].endsWith('%') ? nums[3] / 100 : nums[3]) : 1;
-  return { rgb: [nums[0], nums[1], nums[2]], alpha };
+  const NUM_RE = /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?%?$/;
+  if (!v.every((x) => NUM_RE.test(x))) return null;
+  const clamp = (n: number, max: number) => Math.min(max, Math.max(0, n));
+  const channel = (x: string) => clamp(x.endsWith('%') ? (parseFloat(x) / 100) * 255 : parseFloat(x), 255);
+  const alphaOfToken = (x: string) => clamp(x.endsWith('%') ? parseFloat(x) / 100 : parseFloat(x), 1);
+  const alpha = v.length === 4 ? alphaOfToken(v[3]) : 1;
+  return { rgb: [channel(v[0]), channel(v[1]), channel(v[2])], alpha };
 }
 
 // Alpha of a colour, or null when it cannot be read.

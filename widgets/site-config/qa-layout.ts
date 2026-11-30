@@ -68,10 +68,9 @@ export function overlapFaults(d: Dom): Fault[] {
     bySection.set(sec, list);
   });
   const out: Fault[] = [];
+  const limited: string[] = [];
   bySection.forEach((els, sec) => {
-    if (els.length > OVERLAP_MAX_ELEMENTS) {
-      out.push(fault('RQA-TRUNCATED', d.sel(sec), `overlap check limited to ${OVERLAP_MAX_ELEMENTS} elements in ${d.sel(sec)}`));
-    }
+    if (els.length > OVERLAP_MAX_ELEMENTS) limited.push(d.sel(sec));
     const list = els.slice(0, OVERLAP_MAX_ELEMENTS).map((el) => ({ el, r: el.getBoundingClientRect() }));
     for (let i = 0; i < list.length; i++) {
       for (let j = i + 1; j < list.length; j++) {
@@ -88,6 +87,10 @@ export function overlapFaults(d: Dom): Fault[] {
       }
     }
   });
+  if (limited.length) {
+    // one RQA-TRUNCATED per page and width, however many sections hit the cap
+    out.push(fault('RQA-TRUNCATED', limited[0], `overlap check limited to ${OVERLAP_MAX_ELEMENTS} elements in ${limited.join(', ')}`));
+  }
   return out;
 }
 

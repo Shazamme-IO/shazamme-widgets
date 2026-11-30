@@ -1,7 +1,7 @@
 import { doneMessage, pageMessage } from './qa-limits';
 import { FRAME_QUERY, frameUrl } from './qa-payload';
-import { measureDocument, type Measurement, type MeasureOptions } from './qa-measure';
-import type { MeasureCtx, QaPayload, WidthResult } from './qa-types';
+import { measureDocument, measureFocus, type Measurement } from './qa-measure';
+import type { Fault, MeasureCtx, QaPayload, WidthResult } from './qa-types';
 
 export { FRAME_QUERY };
 export const FRAME_HEIGHT = 900;
@@ -30,7 +30,8 @@ export interface RunnerEnv {
   doc: Document;
   opener: { postMessage: (msg: unknown, targetOrigin: string) => void; closed?: boolean };
   openFrame: (url: string, width: number) => Promise<Frame>;
-  measure: (ctx: MeasureCtx, options: MeasureOptions) => Measurement;
+  measure: (ctx: MeasureCtx) => Measurement;
+  measureFocus: (ctx: MeasureCtx) => Fault[];
   settle: () => Promise<void>;
   now: () => number;
   inFront: () => boolean;
@@ -38,18 +39,23 @@ export interface RunnerEnv {
 
 const sleep = (ms: number) => new Promise<void>((res) => setTimeout(res, ms));
 
-const trimSlash = (p: string) => p.replace(/\/+$/, '') || '/';
+// Canonical form for comparing where a frame landed: case-insensitive, no trailing slash, no trailing
+// /index, and the site home served at /site/<id> or /site/<id>/home counted as one page.
+function canonicalPath(p: string): string {
+  const lower = p.toLowerCase().replace(/\/+$/, '').replace(/\/index$/, '').replace(/\/+$/, '');
+  return (lower || '/').replace(/^(\/site\/[^/]+)\/home$/, '$1');
+}
 
 // Why a loaded frame is not the page that was asked for, or null when it is. A redirect (login wall, Duda
-// rewriting a path, another site) must never be measured as the requested page. Trailing slashes are ignored.
+// rewriting a path, another site) must never be measured as the requested page.
 export function landingProblem(
   requestedUrl: string,
   landed: { origin: string; pathname: string } | null,
   currentOrigin: string,
 ): string | null {
   if (!landed || landed.origin !== currentOrigin) return 'redirected to another site';
-  const wanted = trimSlash(new URL(requestedUrl).pathname);
-  return trimSlash(landed.pathname) === wanted ? null : `redirected to ${landed.pathname}`;
+  const wanted = canonicalPath(new URL(requestedUrl).pathname);
+  return canonicalPath(landed.pathname) === wanted ? null : `redirected to ${landed.pathname}`;
 }
 
 function landedLocation(win: Window): { origin: string; pathname: string } | null {
@@ -127,6 +133,7 @@ export function defaultEnv(win: Window, opener: RunnerEnv['opener']): RunnerEnv 
     opener,
     openFrame: (url, width) => openFrame(win.document, url, width),
     measure: measureDocument,
+    measureFocus,
     settle: () => sleep(SETTLE_MS),
     now: () => Date.now(),
     inFront: () => win.document.hasFocus(),
@@ -140,11 +147,14 @@ function chunk<T>(list: T[], size: number): T[][] {
 }
 
 interface WidthOutcome {
+  width: number;
+  frame?: Frame;
   result?: WidthResult;
-  errors: string[];
+  error?: string;
 }
 
-// One page at one width: load, settle, scroll, measure, remove. Never throws; problems come back as errors.
+// One page at one width: load, settle, scroll, measure. The frame stays open for the serial focus pass.
+// Never throws; a problem comes back as an error and the frame is removed.
 async function measureWidth(env: RunnerEnv, payload: QaPayload, page: string, width: number): Promise<WidthOutcome> {
   let frame: Frame | null = null;
   try {
@@ -153,27 +163,40 @@ async function measureWidth(env: RunnerEnv, payload: QaPayload, page: string, wi
     frame = await env.openFrame(url, width);
     await env.settle();
     await lazyScroll(frame.ctx);
-    const inFront = env.inFront();
-    const m = env.measure(frame.ctx, { checkFocus: inFront });
-    const result: WidthResult = { width, faults: m.faults, exempt: m.exempt, listed: m.listed, buttons: m.buttons };
-    return { result, errors: inFront ? [] : [`${page} at ${width}px: window not in front, focus not checked`] };
+    const m = env.measure(frame.ctx);
+    return { width, frame, result: { width, faults: m.faults, exempt: m.exempt, listed: m.listed, buttons: m.buttons } };
   } catch (e) {
-    return { errors: [`${page} at ${width}px: ${reason(e)}`] };
-  } finally {
     frame?.remove();
+    return { width, error: `${page} at ${width}px: ${reason(e)}` };
   }
 }
 
-function notRunError(pages: string[]): string {
-  const shown = pages.slice(0, MAX_LISTED_PAGES).join(', ');
-  const more = pages.length > MAX_LISTED_PAGES ? ` and ${pages.length - MAX_LISTED_PAGES} more` : '';
-  return `time limit reached, pages not run: ${shown}${more}`;
+// RQA-FOCUS, one frame at a time, then the frame is removed. Returns false when the window was not in front.
+function focusPass(env: RunnerEnv, outcome: WidthOutcome): boolean {
+  const { frame, result } = outcome;
+  if (!frame || !result) return true;
+  try {
+    if (!env.inFront()) return false;
+    result.faults = [...result.faults, ...env.measureFocus(frame.ctx)];
+    return true;
+  } catch (e) {
+    outcome.error = `focus check failed: ${reason(e)}`;
+    return true;
+  } finally {
+    frame.remove();
+  }
 }
 
+const listPages = (pages: string[]) => {
+  const shown = pages.slice(0, MAX_LISTED_PAGES).join(', ');
+  return pages.length > MAX_LISTED_PAGES ? `${shown} and ${pages.length - MAX_LISTED_PAGES} more` : shown;
+};
+
 // Measures every page at every width, up to BATCH_SIZE widths at once (same-origin frames in one window, so
-// timers stay unthrottled together), and posts one message per page, then done. A page/width that cannot be
-// loaded or measured is left out of its message and named in the done errors, so the server sees it as not
-// reported rather than clean. After RUN_DEADLINE_MS it stops and says which pages were not run.
+// timers stay unthrottled together; RQA-FOCUS then runs serially), and posts one message per page, then done.
+// A page/width that cannot be loaded or measured is left out of its message and named in the done errors, so
+// the server sees it as not reported rather than clean. After RUN_DEADLINE_MS it stops and names what was
+// not run: a page with no measured width gets no page message at all.
 export async function runProbe(payload: QaPayload, env: RunnerEnv): Promise<void> {
   const errors: string[] = [];
   const total = payload.pages.length;
@@ -187,27 +210,42 @@ export async function runProbe(payload: QaPayload, env: RunnerEnv): Promise<void
   for (let i = 0; i < total && notRun.length === 0; i++) {
     const page = payload.pages[i];
     const byWidth = new Map<number, WidthResult>();
-    for (const batch of chunk(payload.widths, BATCH_SIZE)) {
+    const notFront: number[] = [];
+    let unmeasured: number[] = [];
+    const batches = chunk(payload.widths, BATCH_SIZE);
+    for (let b = 0; b < batches.length; b++) {
+      const batch = batches[b];
       if (env.opener.closed) return stopClosed();
       if (overdue()) {
-        notRun = payload.pages.slice(i + 1);
-        errors.push(`${page}: time limit reached before all widths were measured`);
+        unmeasured = batches.slice(b).flat();
         break;
       }
       const hint = env.inFront() ? '' : `. ${KEEP_IN_FRONT_TEXT}`;
       showStatus(env.doc, `Checking page ${i + 1} of ${total} at ${batch.join(', ')}px${hint}`);
       const outcomes = await Promise.all(batch.map((w) => measureWidth(env, payload, page, w)));
-      outcomes.forEach((o, k) => {
-        errors.push(...o.errors);
-        if (o.result) byWidth.set(batch[k], o.result);
-      });
+      for (const o of outcomes) {
+        if (!focusPass(env, o)) notFront.push(o.width);
+        if (o.error) errors.push(o.error);
+        if (o.result) byWidth.set(o.width, o.result);
+      }
     }
     if (env.opener.closed) return stopClosed();
+    if (notFront.length) {
+      errors.push(`${page}: window not in front at ${notFront.sort((x, y) => y - x).join(', ')}px, focus not checked`);
+    }
+    if (unmeasured.length && byWidth.size === 0) {
+      notRun = payload.pages.slice(i);
+      break;
+    }
+    if (unmeasured.length) {
+      errors.push(`${page}: time limit reached, widths not measured: ${unmeasured.join(', ')}px`);
+      notRun = payload.pages.slice(i + 1);
+    }
     const results = payload.widths.flatMap((w) => (byWidth.has(w) ? [byWidth.get(w) as WidthResult] : []));
     env.opener.postMessage(pageMessage(payload, page, results), payload.origin);
     if (notRun.length === 0 && overdue() && i + 1 < total) notRun = payload.pages.slice(i + 1);
   }
-  if (notRun.length) errors.push(notRunError(notRun));
+  if (notRun.length) errors.push(`time limit reached, pages not run: ${listPages(notRun)}`);
   if (env.opener.closed) return stopClosed();
   env.opener.postMessage(doneMessage(payload, errors), payload.origin);
   showStatus(env.doc, DONE_TEXT);
