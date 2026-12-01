@@ -1,31 +1,46 @@
 #!/usr/bin/env node
 // Prove the tag mirror is byte-identical to what live sites load from jsDelivr.
 //
-//   node scripts/verify-mirror.mjs          git tag blob   vs jsDelivr  (before upload)
+//   node scripts/verify-mirror.mjs          git tag blob    vs jsDelivr (before upload)
 //   node scripts/verify-mirror.mjs --cdn    sdk.shazamme.io vs jsDelivr (after upload)
 //
-// Checks every widget bundle jsDelivr served in the last 30 days. Exits 1 on
-// any mismatch or missing file. Read-only: no AWS credentials needed.
+// Checks every widget bundle jsDelivr served in the last 30 days, across all
+// stats pages. Exits 1 on any mismatch, missing file or live non-tag ref
+// (a stub pinned to a branch or commit is never mirrored, so it must be found).
+// Read-only: no AWS credentials needed.
 
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { JSDELIVR_STATS, CONCURRENCY, cdnUrl, jsdelivrUrl, mapPool } from './mirror-config.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const REPO = 'Shazamme-IO/shazamme-widgets';
-const STATS = `https://data.jsdelivr.com/v1/stats/packages/gh/${REPO}`;
-const JSDELIVR = `https://cdn.jsdelivr.net/gh/${REPO}`;
-const CDN = 'https://sdk.shazamme.io/js/widget';
 const BUNDLE_FILE = /^\/dist\/([^/]+)\/[^/]+\/widget\.min\.js$/;
+const SEMVER = /^v?\d+\.\d+\.\d+$/;
+const PAGE_SIZE = 100;
+const RETRIES = 3;
 
 const useCdn = process.argv.includes('--cdn');
 const sha = (buf) => createHash('sha256').update(buf).digest('hex');
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function getJson(url) {
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`${url} -> HTTP ${res.status}`);
-  return res.json();
+  for (let attempt = 1; ; attempt++) {
+    const res = await fetch(url);
+    if (res.ok) return res.json();
+    if (attempt >= RETRIES || (res.status !== 429 && res.status < 500)) throw new Error(`${url} -> HTTP ${res.status}`);
+    await sleep(1000 * 2 ** attempt);
+  }
+}
+
+async function getAllPages(url) {
+  const all = [];
+  for (let page = 1; ; page++) {
+    const rows = await getJson(`${url}${url.includes('?') ? '&' : '?'}limit=${PAGE_SIZE}&page=${page}`);
+    all.push(...rows);
+    if (rows.length < PAGE_SIZE) return all;
+  }
 }
 
 async function getBytes(url) {
@@ -35,41 +50,39 @@ async function getBytes(url) {
 }
 
 async function liveBundles() {
-  const versions = await getJson(`${STATS}/versions?period=month&limit=100`);
-  const bundles = [];
-  for (const { version } of versions) {
-    const files = await getJson(`${STATS}@${version}/files?period=month&limit=100`);
-    for (const f of files) {
-      const match = BUNDLE_FILE.exec(f.name);
-      // jsDelivr stats drop the tag's leading "v"; sites request @v<version>.
-      const tag = version.startsWith('v') ? version : `v${version}`;
-      if (match && f.hits.total > 0) bundles.push({ tag, name: match[1], file: f.name, hits: f.hits.total });
-    }
-  }
-  return bundles.sort((a, b) => b.hits - a.hits);
+  const versions = await getAllPages(`${JSDELIVR_STATS}/versions?period=month`);
+  const perVersion = await mapPool(versions, CONCURRENCY, async ({ version }) => {
+    const files = await getAllPages(`${JSDELIVR_STATS}@${version}/files?period=month`);
+    // jsDelivr stats drop a tag's leading "v"; sites request @v<version>.
+    const isTag = SEMVER.test(version);
+    const ref = isTag && !version.startsWith('v') ? `v${version}` : version;
+    return files
+      .filter((f) => BUNDLE_FILE.test(f.name) && f.hits.total > 0)
+      .map((f) => ({ ref, isTag, name: BUNDLE_FILE.exec(f.name)[1], path: f.name.slice(1), hits: f.hits.total }));
+  });
+  return perVersion.flat().sort((a, b) => b.hits - a.hits);
 }
 
-function mirrorHash({ tag, name, file }) {
-  if (!useCdn) {
-    try {
-      const blob = execFileSync('git', ['show', `${tag}:${file.slice(1)}`], { cwd: ROOT, maxBuffer: 64 << 20, stdio: ['ignore', 'pipe', 'ignore'] });
-      return { status: 200, hash: sha(blob) };
-    } catch {
-      return { status: 'missing in git' };
-    }
+function gitHash({ ref, path }) {
+  try {
+    return { status: 200, hash: sha(execFileSync('git', ['show', `${ref}:${path}`], { cwd: ROOT, maxBuffer: 64 << 20, stdio: ['ignore', 'pipe', 'ignore'] })) };
+  } catch {
+    return { status: 'missing in git' };
   }
-  return getBytes(`${CDN}/${name}/${tag}/widget.min.js`);
+}
+
+async function check(b) {
+  if (!b.isTag) return { ...b, ok: false, detail: 'live on a non-tag ref; not mirrored, switch this stub to a tag' };
+  const [source, mirror] = await Promise.all([getBytes(jsdelivrUrl(b.ref, b.path)), useCdn ? getBytes(cdnUrl(b.name, b.ref)) : gitHash(b)]);
+  const ok = Boolean(source.hash) && source.hash === mirror.hash;
+  const detail = ok ? source.hash.slice(0, 12) : `jsDelivr ${source.status} ${source.hash?.slice(0, 12) ?? ''} / mirror ${mirror.status} ${mirror.hash?.slice(0, 12) ?? ''}`;
+  return { ...b, ok, detail };
 }
 
 const bundles = await liveBundles();
 console.log(`Checking ${bundles.length} live bundles: jsDelivr vs ${useCdn ? 'sdk.shazamme.io' : 'git tags'}\n`);
-let failures = 0;
-for (const b of bundles) {
-  const [source, mirror] = await Promise.all([getBytes(`${JSDELIVR}@${b.tag}${b.file}`), mirrorHash(b)]);
-  const ok = source.hash && source.hash === mirror.hash;
-  if (!ok) failures++;
-  const detail = ok ? source.hash.slice(0, 12) : `jsDelivr ${source.status} ${source.hash?.slice(0, 12) ?? ''} / mirror ${mirror.status} ${mirror.hash?.slice(0, 12) ?? ''}`;
-  console.log(`${ok ? 'OK  ' : 'FAIL'} ${String(b.hits).padStart(7)}  ${b.name}@${b.tag}  ${detail}`);
-}
-console.log(`\n${bundles.length - failures}/${bundles.length} identical`);
+const results = await mapPool(bundles, CONCURRENCY, check);
+for (const r of results) console.log(`${r.ok ? 'OK  ' : 'FAIL'} ${String(r.hits).padStart(7)}  ${r.name}@${r.ref}  ${r.detail}`);
+const failures = results.filter((r) => !r.ok).length;
+console.log(`\n${results.length - failures}/${results.length} identical`);
 process.exit(failures ? 1 : 0);
