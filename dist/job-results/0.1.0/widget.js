@@ -1,5 +1,5 @@
 /* shazamme-widgets — shazamme-widgets v0.1.0
- * Build 0847d29023e4. Registers window.ShazammeWidget["<name>"].
+ * Build a9e495d90a2c. Registers window.ShazammeWidget["<name>"].
  */
 
 var __shazWidgetExport = (() => {
@@ -1869,6 +1869,15 @@ var __shazWidgetExport = (() => {
 .section-job-result-filter .section-keyword-search .filter-field[type=date] {
     padding-right: 64px;
 }`;
+    const FilterTickStyle = `
+.dmCustomWidget .section-job-result-filter .filter-toggle {
+    align-items: center;
+}`;
+    const centreFilterTicks = () => {
+      if (!document.getElementById("shm-jr-ticks")) {
+        $('<style id="shm-jr-ticks">').text(FilterTickStyle).appendTo(document.head);
+      }
+    };
     const prettifyClearButtons = (root) => {
       if (!document.getElementById("shm-jr-clear")) {
         $('<style id="shm-jr-clear">').text(ClearStyle).appendTo(document.head);
@@ -1878,6 +1887,7 @@ var __shazWidgetExport = (() => {
     const main = (w) => {
       var _a, _b, _c;
       prettifyClearButtons(ux.el);
+      centreFilterTicks();
       activeFilter = filtersFromParams();
       defaultFilter = filtersFromParams(true);
       toggleView(ux.el.find(`[data-device-default=${data.device}]`).attr("data-view"));
