@@ -1,5 +1,5 @@
 /* shazamme-widgets — shazamme-widgets v0.1.0
- * Build 89d28305276d. Registers window.ShazammeWidget["<name>"].
+ * Build 0aac8df8579f. Registers window.ShazammeWidget["<name>"].
  */
 
 var __shazWidgetExport = (() => {
@@ -495,6 +495,7 @@ var __shazWidgetExport = (() => {
     const PageFix = {
       trackPx: 6,
       centreTolerancePx: 4,
+      toggleTolerancePx: 1,
       labelGapPx: 8,
       stickyMaxWidth: "(max-width: 767px)",
       stickyClass: "sz-sticky-apply",
@@ -546,6 +547,29 @@ var __shazWidgetExport = (() => {
         label.style.setProperty("display", getComputedStyle(label).display.startsWith("inline") ? "inline-flex" : "flex");
         label.style.setProperty("align-items", "center");
         label.style.setProperty("gap", `${PageFix.labelGapPx}px`);
+      });
+    }
+    function centreFilterToggles(root = document) {
+      const off = [];
+      root.querySelectorAll(".dmCustomWidget .filter-toggle > input[type=checkbox]").forEach((box) => {
+        const row = box.parentElement;
+        if (centredLabels.has(row) || !getComputedStyle(row).display.endsWith("flex")) return;
+        const boxRect = box.getBoundingClientRect();
+        const text = document.createRange();
+        text.selectNodeContents(row);
+        const rects = Array.from(text.getClientRects()).filter((r) => r.width > 0 && r.height > 0 && !(r.top === boxRect.top && r.left === boxRect.left && r.height === boxRect.height));
+        if (rects.length === 0) return;
+        const top = Math.min(...rects.map((r) => r.top));
+        const bottom = Math.max(...rects.map((r) => r.bottom));
+        const lineHeight = Math.min(...rects.map((r) => r.height));
+        if (bottom - top > lineHeight * 1.5 || Math.abs((top + bottom) / 2 - centreOf(boxRect)) <= PageFix.toggleTolerancePx) return;
+        off.push([row, box]);
+      });
+      off.forEach(([row, box]) => {
+        centredLabels.add(row);
+        row.style.setProperty("align-items", "center");
+        box.style.setProperty("margin-top", "0");
+        box.style.setProperty("margin-bottom", "0");
       });
     }
     function installStickyApply() {
@@ -659,6 +683,7 @@ var __shazWidgetExport = (() => {
         if (!document.querySelector(PageFix.watchSelector)) return;
         thinSalaryTracks();
         centreCheckboxLabels();
+        centreFilterToggles();
       };
       installStickyApply();
       let queued = false;

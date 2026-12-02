@@ -177,6 +177,52 @@ describe('centreCheckboxLabels', () => {
   });
 });
 
+describe('centreFilterToggles', () => {
+  const centre = make('function centreFilterToggles(', 'centreFilterToggles');
+
+  const mount = (textTop: number, lines = 1, display = 'flex') => {
+    document.body.innerHTML = `<div class="dmCustomWidget"><div class="filter-toggle" style="display:${display}"><input type="checkbox"> Ireland (1)</div></div>`;
+    const row = document.querySelector('.filter-toggle') as HTMLElement;
+    const box = row.querySelector('input') as HTMLElement;
+    box.getBoundingClientRect = () => rect(3, 13);
+    document.createRange = () => ({ selectNodeContents() {}, getClientRects: () => Array.from({ length: lines }, (_, i) => rect(textTop + i * 16, 15.5)) }) as any;
+    return { row, box };
+  };
+
+  it('centres the box on a one-line label it sits low beside (Spartan 14px, 2.8px off)', () => {
+    const { row, box } = mount(-1.25);
+    centre();
+    expect(row.style.alignItems).toBe('center');
+    expect(box.style.marginTop).toBe('0px');
+    expect(box.style.marginBottom).toBe('0px');
+  });
+
+  it('centres the box when it sits high', () => {
+    const { row } = mount(6);
+    centre();
+    expect(row.style.alignItems).toBe('center');
+  });
+
+  it('leaves a row that is already centred', () => {
+    const { row, box } = mount(1.75);
+    centre();
+    expect(row.style.alignItems).toBe('');
+    expect(box.style.marginTop).toBe('');
+  });
+
+  it('leaves a wrapped label, a hidden row and a row that is not flex', () => {
+    const wrapped = mount(-1.25, 2);
+    centre();
+    expect(wrapped.row.style.alignItems).toBe('');
+    const hidden = mount(-1.25, 0);
+    centre();
+    expect(hidden.row.style.alignItems).toBe('');
+    const block = mount(-1.25, 1, 'block');
+    centre();
+    expect(block.row.style.alignItems).toBe('');
+  });
+});
+
 describe('installStickyApply side effects', () => {
   const sticky = make('function installStickyApply(', 'installStickyApply');
   let cb: (e: { target: Element; isIntersecting: boolean }[]) => void = () => {};

@@ -624,6 +624,7 @@ const toast = (m, t = 2500) => new Promise( (res, rej) => {
 const PageFix = {
     trackPx: 6,
     centreTolerancePx: 4,
+    toggleTolerancePx: 1,
     labelGapPx: 8,
     stickyMaxWidth: '(max-width: 767px)',
     stickyClass: 'sz-sticky-apply',
@@ -701,6 +702,44 @@ function centreCheckboxLabels(root = document) {
         label.style.setProperty('display', getComputedStyle(label).display.startsWith('inline') ? 'inline-flex' : 'flex');
         label.style.setProperty('align-items', 'center');
         label.style.setProperty('gap', `${PageFix.labelGapPx}px`);
+    });
+}
+
+// Job Results filter rows push the tick box down a fixed 3px, which centres it for one
+// font and size only, so it sits low on some sites and high on others. Centre the box
+// on a one-line label in whatever font the site uses. Wrapped labels are left alone.
+function centreFilterToggles(root = document) {
+    const off = [];
+
+    root.querySelectorAll('.dmCustomWidget .filter-toggle > input[type=checkbox]').forEach( box => {
+        const row = box.parentElement;
+
+        if (centredLabels.has(row) || !getComputedStyle(row).display.endsWith('flex')) return;
+
+        const boxRect = box.getBoundingClientRect();
+        const text = document.createRange();
+
+        text.selectNodeContents(row);
+
+        const rects = Array.from(text.getClientRects()).filter( r => r.width > 0 && r.height > 0
+            && !(r.top === boxRect.top && r.left === boxRect.left && r.height === boxRect.height) );
+
+        if (rects.length === 0) return;
+
+        const top = Math.min(...rects.map( r => r.top ));
+        const bottom = Math.max(...rects.map( r => r.bottom ));
+        const lineHeight = Math.min(...rects.map( r => r.height ));
+
+        if (bottom - top > lineHeight * 1.5 || Math.abs((top + bottom) / 2 - centreOf(boxRect)) <= PageFix.toggleTolerancePx) return;
+
+        off.push([row, box]);
+    });
+
+    off.forEach( ([row, box]) => {
+        centredLabels.add(row);
+        row.style.setProperty('align-items', 'center');
+        box.style.setProperty('margin-top', '0');
+        box.style.setProperty('margin-bottom', '0');
     });
 }
 
@@ -838,6 +877,7 @@ function installPageFixes() {
 
         thinSalaryTracks();
         centreCheckboxLabels();
+        centreFilterToggles();
     };
 
     installStickyApply();
