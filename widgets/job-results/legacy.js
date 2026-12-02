@@ -979,7 +979,7 @@ function UX() {
             html.push(
                  `<div class="filter-toggle ${activeFilter[type] && activeFilter[type].indexOf(f.id) >= 0 ? ' active' : ''}"
                     href="javascript:void(0)"
-                    data-rel="${!defaultFilter[type] || defaultFilter[type].indexOf(f.id) === -1 ? 'filter-toggle' : ''}"
+                    data-rel="filter-toggle"
                     data-filter-type="${type}"
                     data-filter-value="${f.id}"
                     ${f.seo && `data-filter-path="${f.seo}"` || ''}
@@ -1027,7 +1027,6 @@ function UX() {
         filterList.find(`[data-filter-parent-type=${type}]`).remove();
         filterList.append(html.join(''));
 
-        filterList.find('.filter-toggle.active').not('[data-rel=filter-toggle]').find('input[type=checkbox]').remove();
         filterList.find('.filter-toggle.active > input[type=checkbox]').attr('checked', 'checked');
 
         if (collapsible) {
@@ -1060,7 +1059,6 @@ function UX() {
 
             let filterList = sender.el.find('[data-rel=filter-attribute]');
 
-            filterList.find('.filter-toggle.active').not('[data-rel=filter-toggle]').find('input[type=checkbox]').remove();
             filterList.find('.filter-toggle.active > input[type=checkbox]').attr('checked', 'checked');
         }, 300);
     }
@@ -1089,7 +1087,7 @@ function UX() {
             html.push(`
                  <a class="filter-toggle filter-nested ${active || visible || ''}"
                     href="javascript:void(0)"
-                    data-rel="${!defaultFilter[type] || defaultFilter[type].indexOf(f.id) === -1 ? 'filter-toggle' : ''}"
+                    data-rel="filter-toggle"
                     data-filter-type="${type}"
                     data-filter-parent-type="${parentType}"
                     data-filter-parent-value="${parent.id}"
@@ -1116,7 +1114,6 @@ function UX() {
                 .removeClass('collapsible');
         }
 
-        filterList.find('.filter-toggle.active').not('[data-rel=filter-toggle]').find('input[type=checkbox]').remove();
         filterList.find('.filter-toggle.active > input[type=checkbox]').attr('checked', 'checked');
     }
 
@@ -1398,6 +1395,23 @@ let activeSort = JSON.parse(data.config.defaultSort || null)
 
 let savedJobs = [];
 
+// A side-filter value the visitor ticks that is also a default filter value
+// narrows the search to the ticked values. Adding it to the default list would
+// change nothing, so the tick box would look broken. Anything else keeps the
+// old behaviour: the visitor's values plus the defaults. Only side-filter types
+// narrow, so a typed keyword or location is still added to the defaults.
+const sideFilterTypes = ['professionID', 'roleID', 'state', 'city', 'country', 'workTypeID', 'workModelID', 'customField1', 'customField2'];
+
+const narrowToDefault = (selected, defaults) => {
+    const key = v => `${v}`.trim().toLowerCase();
+    const defaultKeys = Array.isArray(defaults) ? defaults.map(key) : [];
+    const narrowed = (selected || []).filter( v => defaultKeys.indexOf(key(v)) >= 0 );
+
+    return narrowed.length > 0
+        ? narrowed
+        : [...selected || [], ...defaults || []];
+}
+
 let mergedFilters = () => {
     let filters = {};
 
@@ -1417,7 +1431,9 @@ let mergedFilters = () => {
         } else if (typeof(activeFilter[fType]) === 'number' && !isNaN(activeFilter[fType])) {
             filters[fType] = activeFilter[fType];
         } else {
-            filters[fType] = [...activeFilter[fType] || [], ...defaultFilter[fType] || []];
+            filters[fType] = sideFilterTypes.indexOf(fType) >= 0
+                ? narrowToDefault(activeFilter[fType], defaultFilter[fType])
+                : [...activeFilter[fType] || [], ...defaultFilter[fType] || []];
         }
     }
 
@@ -1554,7 +1570,7 @@ let showFilters = () => {
                             .sort( (x, y) => x.parent > y.parent ? 1 : -1 )
                             .forEach( c => {
                                 if (p?.id !== c.parent) {
-                                    ux.showSubFilters(groupType, p, group, fType, active);
+                                    ux.showSubFilters(groupType, p, group, fType, activeFilter);
 
                                     p = validFilter[groupType].find( x => x.id === c.parent );
                                     group = [];
@@ -1564,7 +1580,7 @@ let showFilters = () => {
                             });
                     }
 
-                    ux.showSubFilters(groupType, p, group, fType, active);
+                    ux.showSubFilters(groupType, p, group, fType, activeFilter);
                 }
 
                 const enableEv = (ev) => {
@@ -1666,15 +1682,15 @@ let showFilters = () => {
                     }
                 }
 
-                data.config.showClassificationFilter && ux.showFilters(data.config.classification || 'Classification', category, 'professionID', null, data.config.classificationCollapse, active, []);
-                !data.config.useSubFilters && data.config.showSubClassificationFilter && ux.showFilters(data.config.subclassification || 'Sub Classification', subCategory, 'roleID', data.config.showClassificationFilter && 'professionID', data.config.subclassificationCollapse, active, []);
-                data.config.showLocationFilter && ux.showFilters(data.config.location || 'Location', state, 'state', null, data.config.locationCollapse, active, []);
-                !data.config.useSubFilters && data.config.showAreaFilter && ux.showFilters(data.config.area || 'Area', city, 'city', data.config.showLocationFilter && 'state', data.config.areaCollapse, active, []);
-                data.config.showCountryFilter && ux.showFilters(data.config.country || 'Country', country, 'country', null, data.config.countryCollapse, active, []);
-                data.config.showWorkTypeFilter && ux.showFilters(data.config.worktype || 'Work Type', workType, 'workTypeID', null, data.config.workTypeCollapse, active, []);
-                data.config.showWorkModelFilter && ux.showFilters(data.config.workModel || 'Work Model', workModel, 'workModelID', null, data.config.workModelCollapse, active, []);
-                data.config.showCustomField1Filter && ux.showFilters(data.config.customField1 || 'Custom Field 1', custom1, 'customField1', null, data.config.customField1Collapse, active, []);
-                data.config.showCustomField2Filter && ux.showFilters(data.config.customField2 || 'Custom Field 1', custom2, 'customField2', null, data.config.customField2Collapse, active, []);
+                data.config.showClassificationFilter && ux.showFilters(data.config.classification || 'Classification', category, 'professionID', null, data.config.classificationCollapse, activeFilter, []);
+                !data.config.useSubFilters && data.config.showSubClassificationFilter && ux.showFilters(data.config.subclassification || 'Sub Classification', subCategory, 'roleID', data.config.showClassificationFilter && 'professionID', data.config.subclassificationCollapse, activeFilter, []);
+                data.config.showLocationFilter && ux.showFilters(data.config.location || 'Location', state, 'state', null, data.config.locationCollapse, activeFilter, []);
+                !data.config.useSubFilters && data.config.showAreaFilter && ux.showFilters(data.config.area || 'Area', city, 'city', data.config.showLocationFilter && 'state', data.config.areaCollapse, activeFilter, []);
+                data.config.showCountryFilter && ux.showFilters(data.config.country || 'Country', country, 'country', null, data.config.countryCollapse, activeFilter, []);
+                data.config.showWorkTypeFilter && ux.showFilters(data.config.worktype || 'Work Type', workType, 'workTypeID', null, data.config.workTypeCollapse, activeFilter, []);
+                data.config.showWorkModelFilter && ux.showFilters(data.config.workModel || 'Work Model', workModel, 'workModelID', null, data.config.workModelCollapse, activeFilter, []);
+                data.config.showCustomField1Filter && ux.showFilters(data.config.customField1 || 'Custom Field 1', custom1, 'customField1', null, data.config.customField1Collapse, activeFilter, []);
+                data.config.showCustomField2Filter && ux.showFilters(data.config.customField2 || 'Custom Field 1', custom2, 'customField2', null, data.config.customField2Collapse, activeFilter, []);
 
                 if (data.config.useSubFilters) {
                     if (data.config.showAreaFilter) {
