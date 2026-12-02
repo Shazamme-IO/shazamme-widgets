@@ -2238,6 +2238,20 @@ const ClearStyle = `
     padding-right: 64px;
 }`;
 
+// The widget CSS top-aligns each filter row and nudges the tick box down 3px, which
+// centres it for one font and size only: low on some sites, high on others. The box
+// has equal margins above and below, so centring the row centres it in any font.
+const FilterTickStyle = `
+.dmCustomWidget .section-job-result-filter .filter-toggle {
+    align-items: center;
+}`;
+
+const centreFilterTicks = () => {
+    if (!document.getElementById('shm-jr-ticks')) {
+        $('<style id="shm-jr-ticks">').text(FilterTickStyle).appendTo(document.head);
+    }
+};
+
 const prettifyClearButtons = (root) => {
     if (!document.getElementById('shm-jr-clear')) {
         $('<style id="shm-jr-clear">').text(ClearStyle).appendTo(document.head);
@@ -2251,6 +2265,7 @@ const prettifyClearButtons = (root) => {
 
 const main = (w) => {
     prettifyClearButtons(ux.el);
+    centreFilterTicks();
 
     activeFilter = filtersFromParams();
     defaultFilter = filtersFromParams(true);
