@@ -1,5 +1,5 @@
-// LAST UPDATED: 2026-11-09 22:51 AEDT (11:51 UTC) (v0.1.42)
-// Change: JS moved out of Duda into the shazamme-widgets bundle. The JobPosting is now built from the widget's raw values, so a description with line breaks can no longer leave invalid JSON-LD.
+// LAST UPDATED: 2026-12-08 14:00 AEDT (03:00 UTC) (v0.1.71)
+// Change: with the new siteID input set and only jobID bound (a page on the slim Job Index), the bundle reads the job by id and builds the JobPosting from it.
 // ===========================================================================
 // PASTE THIS ENTIRE FILE into the Duda widget's JavaScript tab, replacing the
 // existing widget JS.
@@ -19,7 +19,7 @@
 // ===========================================================================
 (function () {
   var NAME = "job-schema";
-  var TAG = "v0.1.42";
+  var TAG = "v0.1.71";
   var BUNDLE = "https://cdn.jsdelivr.net/gh/Shazamme-IO/shazamme-widgets@" + TAG + "/dist/" + NAME + "/0.1.0/widget.min.js";
   function bundle() { return new Promise(function (res, rej) {
     if (window.ShazammeWidget && window.ShazammeWidget[NAME]) return res();

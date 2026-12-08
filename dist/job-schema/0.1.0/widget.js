@@ -1,5 +1,5 @@
 /* shazamme-widgets — shazamme-widgets v0.1.0
- * Build 9134187c732c. Registers window.ShazammeWidget["<name>"].
+ * Build 7f29838124c6. Registers window.ShazammeWidget["<name>"].
  */
 
 var __shazWidgetExport = (() => {
@@ -438,9 +438,9 @@ var __shazWidgetExport = (() => {
       }
       return { "@type": "MonetaryAmount", currency, value };
     }
-    function buildPosting(title2) {
+    function buildPosting(title) {
       var orgName = str(cfg.companyName) || str(cfg.advertiserName);
-      var jobId = str(cfg.jobID);
+      var jobId2 = str(cfg.jobID);
       var address = compact({
         streetAddress: streetAddress(cfg.address),
         addressLocality: addressPart(cfg.city),
@@ -455,9 +455,9 @@ var __shazWidgetExport = (() => {
       var posting = {
         "@context": "https://schema.org/",
         "@type": "JobPosting",
-        title: title2,
+        title,
         description: str(cfg.Description),
-        identifier: jobId ? compact({ "@type": "PropertyValue", name: orgName, value: jobId }) : null,
+        identifier: jobId2 ? compact({ "@type": "PropertyValue", name: orgName, value: jobId2 }) : null,
         hiringOrganization: orgName ? compact({
           "@type": "Organization",
           name: orgName,
@@ -485,21 +485,83 @@ var __shazWidgetExport = (() => {
       }
       label.style.display = "block";
     }
-    var script = host.querySelector("script.jobSchema");
-    var title = str(cfg.jobTitle);
-    if (!title) {
-      if (script && /"title"\s*:\s*"\s*"/.test(script.textContent)) {
-        script.parentNode.removeChild(script);
+    function removeEmptyBlock() {
+      var block = host.querySelector("script.jobSchema");
+      if (block && /"title"\s*:\s*"\s*"/.test(block.textContent)) {
+        block.parentNode.removeChild(block);
       }
+    }
+    function render() {
+      var title = str(cfg.jobTitle);
+      if (!title) {
+        removeEmptyBlock();
+        return;
+      }
+      var script = host.querySelector("script.jobSchema");
+      if (!script) {
+        script = document.createElement("script");
+        script.type = "application/ld+json";
+        script.className = "jobSchema";
+        host.appendChild(script);
+      }
+      script.textContent = JSON.stringify(buildPosting(title)).replace(/</g, "\\u003c");
+    }
+    var JOB_FEED = "https://shazamme.io/job-results/";
+    var UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    function inputsFromRecord(job) {
+      var origin = /^https?:\/\/[^\/]+/i.exec(str(job.jobURL));
+      return {
+        jobTitle: job.jobName,
+        Description: job.fullDescription,
+        worktype: job.workTypeGoogleSEO || job.workType,
+        // UTC first: Google rejected the feed's "07-Dec-2026" shape before the bundle
+        // learnt to convert it, and sites bind datePosted to addedOnUTC for that reason.
+        datePosted: job.addedOnUTC || job.postedDate,
+        validThrough: job.expiryDate,
+        address: job.address,
+        city: job.city,
+        state: job.state,
+        postalCode: job.postalCode,
+        country: job.country,
+        salaryFrom: job.salaryFrom,
+        salaryTo: job.salaryTo,
+        salaryType: job.salaryTypeGoogleSEO || job.salaryType,
+        currencyCode: job.currencyCode,
+        advertiserName: job.advertiserName,
+        advertiserImageURL: job.advertiserImageURL,
+        siteUri: origin ? origin[0] : ""
+      };
+    }
+    function withRecord(job) {
+      var merged = inputsFromRecord(job);
+      for (var k in cfg) {
+        if (str(cfg[k])) {
+          merged[k] = cfg[k];
+        }
+      }
+      return merged;
+    }
+    var jobId = str(cfg.jobID);
+    var siteId = str(cfg.siteID);
+    if (str(cfg.jobTitle) || !UUID.test(jobId) || !UUID.test(siteId) || typeof fetch !== "function") {
+      render();
       return;
     }
-    if (!script) {
-      script = document.createElement("script");
-      script.type = "application/ld+json";
-      script.className = "jobSchema";
-      host.appendChild(script);
-    }
-    script.textContent = JSON.stringify(buildPosting(title)).replace(/</g, "\\u003c");
+    removeEmptyBlock();
+    fetch(JOB_FEED + siteId + "/" + jobId).then(function(res) {
+      if (!res.ok) {
+        throw new Error("HTTP " + res.status);
+      }
+      return res.json();
+    }).then(function(body) {
+      if (body && body.data) {
+        cfg = withRecord(body.data);
+      }
+      render();
+    }).catch(function(e) {
+      console.warn("[job-schema] job " + jobId + " could not be read; no JobPosting on this page", e);
+      removeEmptyBlock();
+    });
   }
   return __toCommonJS(job_schema_index_exports);
 })();
