@@ -1,5 +1,5 @@
 /* shazamme-widgets — shazamme-widgets v0.1.0
- * Build 893edafdc946. Registers window.ShazammeWidget["<name>"].
+ * Build 8a2bbfcc2e94. Registers window.ShazammeWidget["<name>"].
  */
 
 var __shazWidgetExport = (() => {
@@ -218,6 +218,71 @@ var __shazWidgetExport = (() => {
           });
           isAcceptedPassword = false;
           return false;
+        }
+      };
+    }
+    const DRAFT_SAVE_DELAY_MS = 1500;
+    const DRAFT_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    function isDraftTrackingOn(d, sdk) {
+      return !!d.config.trackIncomplete && !d.inEditor && parseInt(String(sdk && sdk._v || "0"), 10) >= 2;
+    }
+    function createDraftSaver(opts) {
+      const { sdk, siteID, jobID, collect, onError, delay = DRAFT_SAVE_DELAY_MS } = opts;
+      const key = `applicationDraft:${jobID}`;
+      let draftID = sdk.store(key) || null;
+      let timer = null;
+      let inFlight = Promise.resolve();
+      let closed = false;
+      let sentFiles = {};
+      const send = () => {
+        timer = null;
+        if (closed) return inFlight;
+        const form = collect();
+        if (!DRAFT_EMAIL.test(form.candidate.eMail || "")) return inFlight;
+        draftID = draftID || sdk.store(key, sdk.uuid());
+        const application = { ...form.application, jobID };
+        const sending = {};
+        [["resume", "resumeFile", "resumeFileName"], ["cover", "coverLetterFile", "coverLetterFileName"]].forEach(([k, content, name]) => {
+          const f = form.files[k];
+          if (!f || !f.content) return;
+          const stamp = `${f.name}:${f.content.length}`;
+          if (sentFiles[k] === stamp) return;
+          application[content] = f.content;
+          application[name] = f.name;
+          sending[k] = stamp;
+        });
+        const body = { action: "Save Draft Application", dudaSiteID: siteID, draftID, application, candidate: form.candidate };
+        inFlight = inFlight.then(() => sdk.submit(body)).then((r) => {
+          if (r && r.status === false) throw new Error(r.message || r.response || "Save Draft Application returned status false");
+          sentFiles = { ...sentFiles, ...sending };
+        }).catch((err) => {
+          if (onError) onError(err);
+        });
+        return inFlight;
+      };
+      return {
+        id: () => draftID,
+        schedule() {
+          if (closed) return;
+          clearTimeout(timer);
+          timer = setTimeout(send, delay);
+        },
+        flush() {
+          if (!timer) return inFlight;
+          clearTimeout(timer);
+          return send();
+        },
+        // Before the real Apply Job: no save may start, and one in flight must land
+        // first, so the submit always completes the draft rather than racing it.
+        close() {
+          clearTimeout(timer);
+          timer = null;
+          closed = true;
+          return inFlight;
+        },
+        forget() {
+          sdk.store(key, null);
+          draftID = null;
         }
       };
     }
@@ -917,6 +982,49 @@ Typed by the candidate on the website, ${(/* @__PURE__ */ new Date()).toLocaleDa
         }
         return r;
       };
+      const referralFields = () => ({
+        referralSource: uri.searchParams.get("utm_source") || shazamme.session("referralSource"),
+        referralMedium: uri.searchParams.get("utm_medium") || shazamme.session("referralMedium"),
+        referralTerm: uri.searchParams.get("utm_term") || shazamme.session("referralTerm"),
+        referralCampaign: uri.searchParams.get("utm_campaign") || shazamme.session("referralCampaign"),
+        referralContent: uri.searchParams.get("utm_content") || shazamme.session("referralContent")
+      });
+      const collectDraftForm = () => {
+        const c = collectRegisterFormValues();
+        return {
+          candidate: {
+            salutation: c.salutation.trim() || void 0,
+            firstName: c.firstName,
+            surname: c.surname,
+            eMail: c.eMail,
+            phone: c.phone,
+            mobile: c.mobile
+          },
+          application: {
+            ...referralFields(),
+            screeningAnswers: data.config.showScreeningQuestions && typeof screeningAnswers === "function" && screeningAnswers() || void 0
+          },
+          files: {
+            resume: !isTypingResume && uploadedFiles.resumeFile ? { name: uploadedFiles.resumeName, content: btoa(uploadedFiles.resumeFile) } : null,
+            cover: uploadedFiles.coverLetterFile ? { name: uploadedFiles.coverLetterFileName, content: btoa(uploadedFiles.coverLetterFile) } : null
+          }
+        };
+      };
+      const drafts = isDraftTrackingOn(data, window.shazamme) && getJobID() ? createDraftSaver({
+        sdk: shazamme,
+        siteID: data.siteId,
+        jobID: getJobID(),
+        collect: collectDraftForm,
+        onError: (err) => w && w.warn("draft save failed", err)
+      }) : null;
+      if (drafts) {
+        $(element).on("change", "input, select, textarea", () => drafts.schedule());
+        document.addEventListener("visibilitychange", () => {
+          if (document.visibilityState === "hidden") {
+            drafts.flush();
+          }
+        });
+      }
       $(element).find(".submitApplicationBtn").click(function() {
         if (isSubmitting()) {
           return;
@@ -993,17 +1101,10 @@ ${invalid.join("\n")}`);
         };
         let apply = (u) => {
           var _a, _b, _c;
-          let referralSource = {
-            referralSource: uri.searchParams.get("utm_source") || shazamme.session("referralSource"),
-            referralMedium: uri.searchParams.get("utm_medium") || shazamme.session("referralMedium"),
-            referralTerm: uri.searchParams.get("utm_term") || shazamme.session("referralTerm"),
-            referralCampaign: uri.searchParams.get("utm_campaign") || shazamme.session("referralCampaign"),
-            referralContent: uri.searchParams.get("utm_content") || shazamme.session("referralContent")
-          };
           let a = {
             jobID: getJobID(),
             screeningAnswers: data.config.showScreeningQuestions && screeningAnswers() || void 0,
-            ...referralSource
+            ...referralFields()
           };
           if (hasItemsTobeUploaded) {
             if (isTypingResume && uploadedFiles.resumeFile) {
@@ -1055,17 +1156,25 @@ ${invalid.join("\n")}`);
               application: a
             });
           }
-          return shazamme.submit({
-            action: "Apply Job",
-            dudaSiteID: data.siteId,
-            application: a,
-            candidate: u
+          return (drafts ? drafts.close() : Promise.resolve()).then(() => {
+            if (drafts && drafts.id()) {
+              a.draftID = drafts.id();
+            }
+            return shazamme.submit({
+              action: "Apply Job",
+              dudaSiteID: data.siteId,
+              application: a,
+              candidate: u
+            });
           }).then((r) => {
             if (r && r.status === false) {
               return Promise.reject(new Error(r.message || "Apply Job returned status false"));
             }
             buttonAction("stop");
             action.clearKeys();
+            if (drafts) {
+              drafts.forget();
+            }
             let path = `/${thankYouPage}`;
             if (data.config.includeLastSearch) {
               shazamme.site().then((s) => shazamme.fetch({

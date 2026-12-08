@@ -195,6 +195,92 @@ if (passwordInput) {
     }
 }
 
+// Incomplete applications ("abandoned carts"), v2 sites only. The form is saved as
+// the candidate fills it in, so a started application is kept even if it is never
+// submitted. The v2 backend keeps that candidate out of the ATS (and Vinyl) until
+// they submit; the real Apply Job carries the same draftID and completes the draft.
+const DRAFT_SAVE_DELAY_MS = 1500;
+const DRAFT_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+// Off unless the widget turns it on, and never on the legacy (1.x, PHP/Vinyl) SDK.
+function isDraftTrackingOn(d, sdk) {
+    return !!d.config.trackIncomplete
+        && !d.inEditor
+        && parseInt(String((sdk && sdk._v) || '0'), 10) >= 2;
+}
+
+function createDraftSaver(opts) {
+    const { sdk, siteID, jobID, collect, onError, delay = DRAFT_SAVE_DELAY_MS } = opts;
+    const key = `applicationDraft:${jobID}`;
+    let draftID = sdk.store(key) || null;
+    let timer = null;
+    let inFlight = Promise.resolve();
+    let closed = false;
+    let sentFiles = {};
+
+    const send = () => {
+        timer = null;
+        if (closed) return inFlight;
+
+        const form = collect();
+        if (!DRAFT_EMAIL.test(form.candidate.eMail || '')) return inFlight;
+
+        draftID = draftID || sdk.store(key, sdk.uuid());
+
+        // A file travels only when it changes; the draft keeps the last one sent.
+        const application = { ...form.application, jobID };
+        const sending = {};
+        [['resume', 'resumeFile', 'resumeFileName'], ['cover', 'coverLetterFile', 'coverLetterFileName']].forEach(([k, content, name]) => {
+            const f = form.files[k];
+            if (!f || !f.content) return;
+            const stamp = `${f.name}:${f.content.length}`;
+            if (sentFiles[k] === stamp) return;
+            application[content] = f.content;
+            application[name] = f.name;
+            sending[k] = stamp;
+        });
+
+        const body = { action: 'Save Draft Application', dudaSiteID: siteID, draftID, application, candidate: form.candidate };
+
+        inFlight = inFlight
+            .then(() => sdk.submit(body))
+            .then((r) => {
+                if (r && r.status === false) throw new Error(r.message || r.response || 'Save Draft Application returned status false');
+                sentFiles = { ...sentFiles, ...sending };
+            })
+            // A failed draft save must never get in the way of the application itself.
+            .catch((err) => { if (onError) onError(err); });
+
+        return inFlight;
+    };
+
+    return {
+        id: () => draftID,
+        schedule() {
+            if (closed) return;
+            clearTimeout(timer);
+            timer = setTimeout(send, delay);
+        },
+        flush() {
+            if (!timer) return inFlight;
+            clearTimeout(timer);
+            return send();
+        },
+        // Before the real Apply Job: no save may start, and one in flight must land
+        // first, so the submit always completes the draft rather than racing it.
+        close() {
+            clearTimeout(timer);
+            timer = null;
+            closed = true;
+            return inFlight;
+        },
+        forget() {
+            sdk.store(key, null);
+            draftID = null;
+        },
+    };
+}
+
 // Apply button loader. The template carries a hidden .loaderSpinner inside the
 // button that nothing switched on, and the legacy .fcLoader page overlay most
 // sites hide in CSS. setSubmitting() drives both from every start/stop point:
@@ -1165,6 +1251,56 @@ const main = (w) => {
         return r;
     }
 
+    const referralFields = () => ({
+        referralSource: uri.searchParams.get("utm_source") || shazamme.session('referralSource'),
+        referralMedium: uri.searchParams.get("utm_medium") || shazamme.session('referralMedium'),
+        referralTerm: uri.searchParams.get("utm_term") || shazamme.session('referralTerm'),
+        referralCampaign: uri.searchParams.get("utm_campaign") || shazamme.session('referralCampaign'),
+        referralContent: uri.searchParams.get("utm_content") || shazamme.session('referralContent'),
+    });
+
+    const collectDraftForm = () => {
+        const c = collectRegisterFormValues();
+
+        return {
+            candidate: {
+                salutation: c.salutation.trim() || undefined,
+                firstName: c.firstName,
+                surname: c.surname,
+                eMail: c.eMail,
+                phone: c.phone,
+                mobile: c.mobile,
+            },
+            application: {
+                ...referralFields(),
+                screeningAnswers: (data.config.showScreeningQuestions && typeof screeningAnswers === 'function' && screeningAnswers()) || undefined,
+            },
+            files: {
+                resume: !isTypingResume && uploadedFiles.resumeFile ? { name: uploadedFiles.resumeName, content: btoa(uploadedFiles.resumeFile) } : null,
+                cover: uploadedFiles.coverLetterFile ? { name: uploadedFiles.coverLetterFileName, content: btoa(uploadedFiles.coverLetterFile) } : null,
+            },
+        };
+    };
+
+    const drafts = isDraftTrackingOn(data, window.shazamme) && getJobID()
+        ? createDraftSaver({
+            sdk: shazamme,
+            siteID: data.siteId,
+            jobID: getJobID(),
+            collect: collectDraftForm,
+            onError: (err) => w && w.warn('draft save failed', err),
+        })
+        : null;
+
+    if (drafts) {
+        $(element).on('change', 'input, select, textarea', () => drafts.schedule());
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'hidden') {
+                drafts.flush();
+            }
+        });
+    }
+
     $(element).find('.submitApplicationBtn').click(function() {
         if (isSubmitting()) {
             return;
@@ -1276,18 +1412,10 @@ const main = (w) => {
         }
 
         let apply = (u) => {
-            let referralSource = {
-                referralSource: uri.searchParams.get("utm_source") || shazamme.session('referralSource'),
-                referralMedium: uri.searchParams.get("utm_medium") || shazamme.session('referralMedium'),
-                referralTerm: uri.searchParams.get("utm_term") || shazamme.session('referralTerm'),
-                referralCampaign: uri.searchParams.get("utm_campaign") || shazamme.session('referralCampaign'),
-                referralContent: uri.searchParams.get("utm_content") || shazamme.session('referralContent'),
-            };
-
             let a = {
                 jobID: getJobID(),
                 screeningAnswers: (data.config.showScreeningQuestions && screeningAnswers()) || undefined,
-                ...referralSource,
+                ...referralFields(),
             };
 
             if (hasItemsTobeUploaded) {
@@ -1351,11 +1479,17 @@ const main = (w) => {
                 });
             }
 
-            return shazamme.submit({
-                action: 'Apply Job',
-                dudaSiteID: data.siteId,
-                application: a,
-                candidate: u,
+            return (drafts ? drafts.close() : Promise.resolve()).then( () => {
+                if (drafts && drafts.id()) {
+                    a.draftID = drafts.id();
+                }
+
+                return shazamme.submit({
+                    action: 'Apply Job',
+                    dudaSiteID: data.siteId,
+                    application: a,
+                    candidate: u,
+                });
             }).then( r => {
                 if (r && r.status === false) {
                     return Promise.reject(new Error(r.message || 'Apply Job returned status false'));
@@ -1364,6 +1498,10 @@ const main = (w) => {
                 buttonAction("stop");
 
                 action.clearKeys();
+
+                if (drafts) {
+                    drafts.forget();
+                }
 
                 let path = `/${thankYouPage}`;
 
