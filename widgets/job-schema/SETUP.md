@@ -71,6 +71,7 @@ present, so the widget works without them.
 | `companyLogo` | image or text URL | none, set per site | `hiringOrganization.logo`. Without it the logo is `advertiserImageURL`, or left out |
 | `validThrough` | text | `expiryDate` | `validThrough`, when the value is an ISO date |
 | `postalCode` | text | `postalCode` | `jobLocation.address.postalCode` |
+| `siteID` | text | none, set per site (the Shazamme site id) | Lets a page that can bind only `jobID` (one bound to the slim Job Index collection, as on Aequor) carry a JobPosting: when `jobTitle` is empty, the bundle reads the job from `https://shazamme.io/job-results/{siteID}/{jobID}` and fills every empty input from it. Bound values win. `datePosted` uses `addedOnUTC`, then `postedDate`. The empty block is taken off the page while the job is read. If the request fails or answers an error status a `[job-schema]` warning is logged; a feed with no such job leaves no block and no warning |
 
 A widget instance carries its own list of bindings (`data-binding` on the element),
 so adding an input here may not bind it on sites that already have the widget.

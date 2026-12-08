@@ -8,7 +8,7 @@
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const VERSION = JSON.parse(readFileSync(join(here, '..', '..', 'package.json'), 'utf8')).version as string;
@@ -443,5 +443,119 @@ describe.each(['duda-paste-jsdelivr.js', 'duda-paste.js'])('job-schema %s', (fil
     expect(warn).toHaveBeenCalledTimes(1);
     expect(String(warn.mock.calls[0][1])).toContain('did not register');
     warn.mockRestore();
+  });
+});
+
+// A dynamic page bound to a slim job index (Aequor: 15k jobs, the Jobs collection is
+// too big for Duda) has only jobID to bind. With siteID set, the bundle reads the job
+// from the feed by id and builds the posting from it. Issue: ShazammeStackSync#3681.
+describe('job-schema bundle: job read by id when only jobID is bound', () => {
+  const SITE = 'cb2223aa-225c-470b-8e43-1c2b8ce6f623';
+  const JOB_ID = 'ff7d9252-e016-4f67-907c-00533a8217fb';
+  const RECORD = {
+    jobID: JOB_ID,
+    jobName: 'Registered Nurse (RN) - Telemetry',
+    fullDescription: '<p>Night shift</p>',
+    workType: 'Contract',
+    workTypeGoogleSEO: null,
+    addedOnUTC: '2026-12-07T23:54:18.773',
+    postedDate: '07-Dec-2026',
+    expiryDate: null,
+    address: '929 N. St. Francis',
+    city: 'Wichita',
+    state: 'Kansas',
+    postalCode: '67214',
+    country: 'United States                    ',
+    salaryFrom: 2794.2,
+    salaryTo: null,
+    salaryType: 'per week',
+    salaryTypeGoogleSEO: null,
+    currencyCode: 'USD',
+    advertiserName: 'Aequor',
+    advertiserImageURL: null,
+    jobURL: 'https://www.aequor.com/job-details/registered-nurse-rn-telemetry-1824812',
+  };
+  const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+  const realFetch = (window as unknown as Win).fetch;
+  afterEach(() => {
+    (window as unknown as Win).fetch = realFetch;
+    vi.restoreAllMocks();
+  });
+
+  function mountWithFetch(config: Config, respond: () => Promise<unknown>) {
+    const win = window as unknown as Win;
+    const fetchMock = vi.fn(respond);
+    win.fetch = fetchMock;
+    const el = mount(config, { html: '<script class="jobSchema" type="application/ld+json">{"@type":"JobPosting","title":""}</script>' });
+    return { el, fetchMock };
+  }
+  const ok = (body: unknown) => async () => ({ ok: true, json: async () => body });
+
+  it('fetches the job by id and builds the posting from it', async () => {
+    const { el, fetchMock } = mountWithFetch({ jobID: JOB_ID, siteID: SITE }, ok({ data: RECORD }));
+    await flush();
+    expect(fetchMock).toHaveBeenCalledWith(`https://shazamme.io/job-results/${SITE}/${JOB_ID}`);
+    const out = JSON.parse(scriptText(el));
+    expect(out.title).toBe('Registered Nurse (RN) - Telemetry');
+    expect(out.description).toBe('<p>Night shift</p>');
+    expect(out.datePosted).toBe('2026-12-07');
+    expect(out.employmentType).toBe('CONTRACTOR');
+    expect(out.jobLocation.address).toMatchObject({ addressLocality: 'Wichita', addressRegion: 'Kansas', postalCode: '67214', addressCountry: 'US' });
+    expect(out.hiringOrganization).toMatchObject({ name: 'Aequor', sameAs: 'https://www.aequor.com' });
+    expect(out.baseSalary.value).toMatchObject({ minValue: 2794.2, unitText: 'WEEK' });
+  });
+
+  it('falls back to postedDate when the job has no addedOnUTC', async () => {
+    const { el } = mountWithFetch({ jobID: JOB_ID, siteID: SITE }, ok({ data: { ...RECORD, addedOnUTC: null } }));
+    await flush();
+    expect(JSON.parse(scriptText(el)).datePosted).toBe('2026-12-07');
+  });
+
+  it('keeps bound values over fetched ones', async () => {
+    const { el } = mountWithFetch({ jobID: JOB_ID, siteID: SITE, companyName: 'Aequor Healthcare' }, ok({ data: RECORD }));
+    await flush();
+    expect(JSON.parse(scriptText(el)).hiringOrganization.name).toBe('Aequor Healthcare');
+  });
+
+  it('does not fetch when the title is bound', async () => {
+    const { el, fetchMock } = mountWithFetch({ ...JOB, siteID: SITE }, ok({ data: RECORD }));
+    await flush();
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(JSON.parse(scriptText(el)).title).toBe('Financial Operations Analyst');
+  });
+
+  it('does not fetch with an id that is not a uuid', async () => {
+    const { el, fetchMock } = mountWithFetch({ jobID: '../../evil', siteID: SITE }, ok({ data: RECORD }));
+    await flush();
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(el.querySelector('script.jobSchema')).toBeNull();
+  });
+
+  it('removes the empty block and warns when the job cannot be read', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { el } = mountWithFetch({ jobID: JOB_ID, siteID: SITE }, async () => { throw new Error('offline'); });
+    await flush();
+    expect(el.querySelector('script.jobSchema')).toBeNull();
+    expect(String(warn.mock.calls[0][0])).toContain('[job-schema]');
+    warn.mockRestore();
+  });
+
+  it('takes the empty block off the page while the job is being read', () => {
+    const { el } = mountWithFetch({ jobID: JOB_ID, siteID: SITE }, () => new Promise(() => {}));
+    expect(el.querySelector('script.jobSchema')).toBeNull();
+  });
+
+  it('warns when the feed answers with an error status', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { el } = mountWithFetch({ jobID: JOB_ID, siteID: SITE }, async () => ({ ok: false, status: 502, json: async () => ({}) }));
+    await flush();
+    expect(el.querySelector('script.jobSchema')).toBeNull();
+    expect(String(warn.mock.calls[0][0])).toContain('[job-schema]');
+  });
+
+  it('removes the empty block when the feed has no such job', async () => {
+    const { el } = mountWithFetch({ jobID: JOB_ID, siteID: SITE }, ok({ data: null }));
+    await flush();
+    expect(el.querySelector('script.jobSchema')).toBeNull();
   });
 });
