@@ -212,49 +212,73 @@ function isDraftTrackingOn(d, sdk) {
 function createDraftSaver(opts) {
     const { sdk, siteID, jobID, collect, onError, delay = DRAFT_SAVE_DELAY_MS } = opts;
     const key = `applicationDraft:${jobID}`;
+    const report = (err) => { if (onError) onError(err); };
     let draftID = sdk.store(key) || null;
     let timer = null;
     let inFlight = Promise.resolve();
     let closed = false;
+    // The file content last handed to the server per slot ('resume'/'cover').
     let sentFiles = {};
 
     const send = () => {
         timer = null;
         if (closed) return inFlight;
 
-        const form = collect();
-        if (!DRAFT_EMAIL.test(form.candidate.eMail || '')) return inFlight;
+        // A failed draft save must never get in the way of the application itself,
+        // including a throw while reading the form.
+        let body;
+        let sending;
+        try {
+            const form = collect();
+            if (!DRAFT_EMAIL.test(form.candidate.eMail || '')) return inFlight;
 
-        draftID = draftID || sdk.store(key, sdk.uuid());
+            if (!draftID) {
+                draftID = sdk.uuid();
+                sdk.store(key, draftID);
+            }
 
-        // A file travels only when it changes; the draft keeps the last one sent.
-        const application = { ...form.application, jobID };
-        const sending = {};
-        [['resume', 'resumeFile', 'resumeFileName'], ['cover', 'coverLetterFile', 'coverLetterFileName']].forEach(([k, content, name]) => {
-            const f = form.files[k];
-            if (!f || !f.content) return;
-            const stamp = `${f.name}:${f.content.length}`;
-            if (sentFiles[k] === stamp) return;
-            application[content] = f.content;
-            application[name] = f.name;
-            sending[k] = stamp;
-        });
+            // A file travels only when it changes, and a removed one is cleared.
+            const application = { ...form.application, jobID };
+            sending = {};
+            [['resume', 'resumeFile', 'resumeFileName', 'resumeRemoved'], ['cover', 'coverLetterFile', 'coverLetterFileName', 'coverLetterRemoved']].forEach(([k, content, name, removed]) => {
+                const f = form.files[k];
+                if (f && f.content) {
+                    if (sentFiles[k] === f.content) return;
+                    application[content] = f.content;
+                    application[name] = f.name;
+                    sending[k] = f.content;
+                } else if (sentFiles[k]) {
+                    application[removed] = true;
+                    sending[k] = null;
+                }
+            });
 
-        const body = { action: 'Save Draft Application', dudaSiteID: siteID, draftID, application, candidate: form.candidate };
+            body = { action: 'Save Draft Application', dudaSiteID: siteID, draftID, application, candidate: form.candidate };
+        } catch (err) {
+            report(err);
+            return inFlight;
+        }
+
+        // Recorded as sent when queued, so a save queued behind this one does not
+        // resend the file; put back if this one fails.
+        const before = sentFiles;
+        sentFiles = { ...sentFiles, ...sending };
 
         inFlight = inFlight
             .then(() => sdk.submit(body))
             .then((r) => {
                 if (r && r.status === false) throw new Error(r.message || r.response || 'Save Draft Application returned status false');
-                sentFiles = { ...sentFiles, ...sending };
             })
-            // A failed draft save must never get in the way of the application itself.
-            .catch((err) => { if (onError) onError(err); });
+            .catch((err) => {
+                sentFiles = before;
+                report(err);
+            });
 
         return inFlight;
     };
 
     return {
+        jobID,
         id: () => draftID,
         schedule() {
             if (closed) return;
@@ -273,6 +297,10 @@ function createDraftSaver(opts) {
             timer = null;
             closed = true;
             return inFlight;
+        },
+        // The apply failed and the form is still open: keep saving.
+        reopen() {
+            closed = false;
         },
         forget() {
             sdk.store(key, null);
@@ -1259,17 +1287,20 @@ const main = (w) => {
         referralContent: uri.searchParams.get("utm_content") || shazamme.session('referralContent'),
     });
 
+    // Read straight from the inputs: never the password, and none of the
+    // validation side effects or tracing collectRegisterFormValues carries.
     const collectDraftForm = () => {
-        const c = collectRegisterFormValues();
+        const el = $(element);
+        const val = (sel) => (el.find(sel).val() || '').trim() || undefined;
 
         return {
             candidate: {
-                salutation: c.salutation.trim() || undefined,
-                firstName: c.firstName,
-                surname: c.surname,
-                eMail: c.eMail,
-                phone: c.phone,
-                mobile: c.mobile,
+                salutation: val('#salutation'),
+                firstName: val('#firstName'),
+                surname: val('#lastName'),
+                eMail: val('#emailAddress'),
+                phone: data.config.showPhoneNumber ? val('#phoneNumber') : undefined,
+                mobile: data.config.showMobileNumber ? val('#mobileNumber') : undefined,
             },
             application: {
                 ...referralFields(),
@@ -1282,21 +1313,36 @@ const main = (w) => {
         };
     };
 
-    const drafts = isDraftTrackingOn(data, window.shazamme) && getJobID()
-        ? createDraftSaver({
-            sdk: shazamme,
-            siteID: data.siteId,
-            jobID: getJobID(),
-            collect: collectDraftForm,
-            onError: (err) => w && w.warn('draft save failed', err),
-        })
-        : null;
+    // Made once the job is known (it can resolve after load), and again if it changes.
+    let draftSaver = null;
+    const drafts = () => {
+        const jobID = isDraftTrackingOn(data, window.shazamme) && getJobID();
+        if (!jobID) {
+            return null;
+        }
+        if (!draftSaver || draftSaver.jobID !== jobID) {
+            draftSaver = createDraftSaver({
+                sdk: shazamme,
+                siteID: data.siteId,
+                jobID,
+                collect: collectDraftForm,
+                onError: (err) => w && w.warn('draft save failed', err),
+            });
+        }
+        return draftSaver;
+    };
 
-    if (drafts) {
-        $(element).on('change', 'input, select, textarea', () => drafts.schedule());
-        document.addEventListener('visibilitychange', () => {
-            if (document.visibilityState === 'hidden') {
-                drafts.flush();
+    if (isDraftTrackingOn(data, window.shazamme)) {
+        // 'input' as well as 'change', so a tab closed mid-field still has a save pending to flush.
+        $(element).off('.shmDraft').on('input.shmDraft change.shmDraft', 'input, select, textarea', () => {
+            const d = drafts();
+            if (d) {
+                d.schedule();
+            }
+        });
+        $(document).off('visibilitychange.shmDraft').on('visibilitychange.shmDraft', () => {
+            if (document.visibilityState === 'hidden' && draftSaver) {
+                draftSaver.flush();
             }
         });
     }
@@ -1479,9 +1525,11 @@ const main = (w) => {
                 });
             }
 
-            return (drafts ? drafts.close() : Promise.resolve()).then( () => {
-                if (drafts && drafts.id()) {
-                    a.draftID = drafts.id();
+            const draft = drafts();
+
+            return (draft ? draft.close() : Promise.resolve()).then( () => {
+                if (draft && draft.id()) {
+                    a.draftID = draft.id();
                 }
 
                 return shazamme.submit({
@@ -1499,8 +1547,8 @@ const main = (w) => {
 
                 action.clearKeys();
 
-                if (drafts) {
-                    drafts.forget();
+                if (draft) {
+                    draft.forget();
                 }
 
                 let path = `/${thankYouPage}`;
@@ -1536,6 +1584,10 @@ const main = (w) => {
                     window.location.href = path;
                 }
             }).catch( err => {
+                if (draft) {
+                    draft.reopen();
+                }
+
                 setSubmitting(false);
                 buttonAction("hide");
                 alert(data.config.warningSubmitFailed || 'Sorry, your application could not be submitted. Please try again.');

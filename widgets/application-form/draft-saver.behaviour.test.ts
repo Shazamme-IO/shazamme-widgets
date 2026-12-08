@@ -29,7 +29,7 @@ function line(marker: string): string {
 }
 
 type Form = { candidate: Record<string, unknown>; application: Record<string, unknown>; files: Record<string, { name: string; content: string } | null> };
-type Saver = { id: () => string | null; schedule: () => void; flush: () => Promise<void>; close: () => Promise<void>; forget: () => void };
+type Saver = { id: () => string | null; schedule: () => void; flush: () => Promise<void>; close: () => Promise<void>; reopen: () => void; forget: () => void };
 type Api = {
   isOn: (d: unknown, sdk: unknown) => boolean;
   create: (o: { sdk: unknown; siteID: string; jobID: string; collect: () => Form; onError?: (e: unknown) => void }) => Saver;
@@ -47,22 +47,28 @@ const api = new Function(`${code}; return { isOn: isDraftTrackingOn, create: cre
 function fakeSdk(version = '2.9.4') {
   const store = new Map<string, string>();
   const sent: Record<string, unknown>[] = [];
-  let resolveNext: (() => void) | null = null;
+  let gate: Promise<void> | null = null;
+  let release: (() => void) | null = null;
   return {
     sent,
-    holdNext() { return new Promise<void>((r) => { resolveNext = r; }); },
+    // The next submit does not complete until release() is called.
+    hold() { gate = new Promise<void>((r) => { release = r; }); },
+    release() { if (release) release(); },
     sdk: {
       _v: version,
       uuid: () => 'draft-1',
+      // A setter that returns nothing: the saver must not rely on store()'s return value.
       store: (k: string, v?: string | null) => {
         if (v === undefined) return store.get(k) ?? null;
-        if (v === null) { store.delete(k); return undefined; }
-        store.set(k, v);
-        return v;
+        if (v === null) store.delete(k);
+        else store.set(k, v);
+        return undefined;
       },
       submit: vi.fn(async (b: Record<string, unknown>) => {
         sent.push(b);
-        if (resolveNext) { const r = resolveNext; resolveNext = null; r(); }
+        const g = gate;
+        gate = null;
+        if (g) await g;
         return { status: true };
       }),
     },
@@ -130,17 +136,75 @@ describe('createDraftSaver', () => {
     expect(f.sent).toHaveLength(1);
   });
 
-  it('close waits for an in-flight save and stops any later one', async () => {
+  it('close waits for an in-flight save to land, then stops any later one', async () => {
     const f = fakeSdk();
     const s = api.create({ sdk: f.sdk, siteID: 'duda-1', jobID: 'job-1', collect });
+    f.hold();
     s.schedule();
-    const landed = f.holdNext();
-    await vi.runAllTimersAsync();
-    await s.close();
-    await landed;
+    await vi.advanceTimersByTimeAsync(2000);
+    let closed = false;
+    const closing = s.close().then(() => { closed = true; });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(closed).toBe(false);
+    f.release();
+    await closing;
+    expect(closed).toBe(true);
     s.schedule();
     await vi.runAllTimersAsync();
     expect(f.sent).toHaveLength(1);
+  });
+
+  it('reopen resumes saving after a failed apply', async () => {
+    const f = fakeSdk();
+    const s = api.create({ sdk: f.sdk, siteID: 'duda-1', jobID: 'job-1', collect });
+    await s.close();
+    s.reopen();
+    s.schedule();
+    await vi.runAllTimersAsync();
+    expect(f.sent).toHaveLength(1);
+  });
+
+  it('a throw while reading the form is reported, and saving carries on', async () => {
+    const f = fakeSdk();
+    const onError = vi.fn();
+    let broken = true;
+    const s = api.create({ sdk: f.sdk, siteID: 'duda-1', jobID: 'job-1', collect: () => { if (broken) throw new Error('btoa'); return form; }, onError });
+    s.schedule();
+    await vi.runAllTimersAsync();
+    expect(onError).toHaveBeenCalledTimes(1);
+    broken = false;
+    s.schedule();
+    await vi.runAllTimersAsync();
+    expect(f.sent).toHaveLength(1);
+  });
+
+  it('sends a replaced file of the same name and size, and clears a removed one', async () => {
+    const f = fakeSdk();
+    form.files.resume = { name: 'cv.pdf', content: 'QUJD' };
+    const s = api.create({ sdk: f.sdk, siteID: 'duda-1', jobID: 'job-1', collect });
+    s.schedule();
+    await vi.runAllTimersAsync();
+    form.files.resume = { name: 'cv.pdf', content: 'WFla' };
+    s.schedule();
+    await vi.runAllTimersAsync();
+    form.files.resume = null;
+    s.schedule();
+    await vi.runAllTimersAsync();
+    expect(f.sent[1].application).toMatchObject({ resumeFile: 'WFla' });
+    expect(f.sent[2].application).toMatchObject({ resumeRemoved: true });
+    expect(f.sent[2].application).not.toHaveProperty('resumeFile');
+  });
+
+  it('a file whose save failed is sent again next time', async () => {
+    const f = fakeSdk();
+    f.sdk.submit.mockRejectedValueOnce(new Error('offline'));
+    form.files.resume = { name: 'cv.pdf', content: 'QUJD' };
+    const s = api.create({ sdk: f.sdk, siteID: 'duda-1', jobID: 'job-1', collect });
+    s.schedule();
+    await vi.runAllTimersAsync();
+    s.schedule();
+    await vi.runAllTimersAsync();
+    expect(f.sdk.submit.mock.calls[1][0].application).toMatchObject({ resumeFile: 'QUJD' });
   });
 
   it('a failed save is reported, never thrown', async () => {
