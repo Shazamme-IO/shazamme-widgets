@@ -1,4 +1,4 @@
-// LAST UPDATED: 2026-12-08 14:00 AEDT (03:00 UTC) (v0.1.71)
+// LAST UPDATED: 2026-12-08 14:00 AEDT (03:00 UTC) (v0.1.72)
 // Change: with the new siteID input set and only jobID bound (a page on the slim Job Index), the bundle reads the job by id and builds the JobPosting from it.
 // ===========================================================================
 // PASTE THIS ENTIRE FILE into the Duda widget's JavaScript tab, replacing the
@@ -19,7 +19,7 @@
 // ===========================================================================
 (function () {
   var NAME = "job-schema";
-  var TAG = "v0.1.71";
+  var TAG = "v0.1.72";
   var BUNDLE = "https://cdn.jsdelivr.net/gh/Shazamme-IO/shazamme-widgets@" + TAG + "/dist/" + NAME + "/0.1.0/widget.min.js";
   function bundle() { return new Promise(function (res, rej) {
     if (window.ShazammeWidget && window.ShazammeWidget[NAME]) return res();
