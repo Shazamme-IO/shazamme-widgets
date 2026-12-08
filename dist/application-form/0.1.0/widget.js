@@ -1,5 +1,5 @@
 /* shazamme-widgets — shazamme-widgets v0.1.0
- * Build b88e0efa8d54. Registers window.ShazammeWidget["<name>"].
+ * Build d4e62a8e31f4. Registers window.ShazammeWidget["<name>"].
  */
 
 var __shazWidgetExport = (() => {
@@ -223,6 +223,7 @@ var __shazWidgetExport = (() => {
     }
     const DRAFT_SAVE_DELAY_MS = 1500;
     const DRAFT_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    const DRAFT_FILE_UNKNOWN = {};
     function isDraftTrackingOn(d, sdk) {
       return !!d.config.trackIncomplete && !d.inEditor && parseInt(String(sdk && sdk._v || "0"), 10) >= 2;
     }
@@ -268,12 +269,13 @@ var __shazWidgetExport = (() => {
           report(err);
           return inFlight;
         }
-        const before = sentFiles;
         sentFiles = { ...sentFiles, ...sending };
         inFlight = inFlight.then(() => sdk.submit(body)).then((r) => {
           if (r && r.status === false) throw new Error(r.message || r.response || "Save Draft Application returned status false");
         }).catch((err) => {
-          sentFiles = before;
+          Object.keys(sending).forEach((k) => {
+            sentFiles = { ...sentFiles, [k]: DRAFT_FILE_UNKNOWN };
+          });
           report(err);
         });
         return inFlight;

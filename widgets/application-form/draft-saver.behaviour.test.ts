@@ -38,6 +38,7 @@ type Api = {
 const code = [
   line('const DRAFT_SAVE_DELAY_MS'),
   line('const DRAFT_EMAIL'),
+  line('const DRAFT_FILE_UNKNOWN'),
   body('function isDraftTrackingOn(d, sdk) {'),
   body('function createDraftSaver(opts) {'),
 ].join('\n');
@@ -193,6 +194,20 @@ describe('createDraftSaver', () => {
     expect(f.sent[1].application).toMatchObject({ resumeFile: 'WFla' });
     expect(f.sent[2].application).toMatchObject({ resumeRemoved: true });
     expect(f.sent[2].application).not.toHaveProperty('resumeFile');
+  });
+
+  it('after two failed saves in a row the file is still sent next time', async () => {
+    const f = fakeSdk();
+    f.sdk.submit.mockRejectedValueOnce(new Error('offline')).mockRejectedValueOnce(new Error('offline'));
+    form.files.resume = { name: 'cv.pdf', content: 'QUJD' };
+    const s = api.create({ sdk: f.sdk, siteID: 'duda-1', jobID: 'job-1', collect });
+    s.schedule();
+    await vi.advanceTimersByTimeAsync(2000);
+    s.schedule();
+    await vi.runAllTimersAsync();
+    s.schedule();
+    await vi.runAllTimersAsync();
+    expect(f.sdk.submit.mock.calls[2][0].application).toMatchObject({ resumeFile: 'QUJD' });
   });
 
   it('a file whose save failed is sent again next time', async () => {

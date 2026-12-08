@@ -201,6 +201,8 @@ if (passwordInput) {
 // they submit; the real Apply Job carries the same draftID and completes the draft.
 const DRAFT_SAVE_DELAY_MS = 1500;
 const DRAFT_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// Marks a file slot whose last save failed: matches no content, so it is resent.
+const DRAFT_FILE_UNKNOWN = {};
 
 // Off unless the widget turns it on, and never on the legacy (1.x, PHP/Vinyl) SDK.
 function isDraftTrackingOn(d, sdk) {
@@ -260,8 +262,8 @@ function createDraftSaver(opts) {
         }
 
         // Recorded as sent when queued, so a save queued behind this one does not
-        // resend the file; put back if this one fails.
-        const before = sentFiles;
+        // resend the file. If this one fails, what the server holds for those slots
+        // is unknown: the next save resends the file (or the removal), which is safe.
         sentFiles = { ...sentFiles, ...sending };
 
         inFlight = inFlight
@@ -270,7 +272,9 @@ function createDraftSaver(opts) {
                 if (r && r.status === false) throw new Error(r.message || r.response || 'Save Draft Application returned status false');
             })
             .catch((err) => {
-                sentFiles = before;
+                Object.keys(sending).forEach((k) => {
+                    sentFiles = { ...sentFiles, [k]: DRAFT_FILE_UNKNOWN };
+                });
                 report(err);
             });
 
