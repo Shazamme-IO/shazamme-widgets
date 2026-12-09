@@ -13,6 +13,9 @@ CV box
 
 Other ways to apply
 - Show Apply with SEEK | key: showSeek | type: toggle | default: false | help: Needs SEEK set up for this site by Shazamme.
+- Apply with Google | key: showGoogleSignIn | type: toggle | default: true | help: A "Google" button: the candidate signs in with Google and their name and email fill in. Uses the site's Login Dialog.
+- Apply with LinkedIn | key: showLinkedInSignIn | type: toggle | default: true | help: A "LinkedIn" button, the same way. LinkedIn must be set up for the site.
+- Apply with Facebook | key: showFacebookSignIn | type: toggle | default: false | help: A "Facebook" button, the same way.
 - Show the sign-in link | key: showSignIn | type: toggle | default: true | help: "Already have an account? Sign in" opens the site's login box.
 
 Button

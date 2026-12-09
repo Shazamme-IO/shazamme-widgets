@@ -103,6 +103,21 @@ export function skillChips(skills: string[]): string {
   return skills.map((k, i) => `<li class="shm-ja26-chip">${esc(k)}<button type="button" data-action="skill-remove" data-index="${i}" aria-label="Remove ${esc(k)}">&times;</button></li>`).join('');
 }
 
+/** Sign in with a provider: the site's Login Dialog does the sign-in, the form fills from the account. */
+export const PROVIDERS = [
+  { key: 'showGoogleSignIn', provider: 'googleProvider', label: 'Google' },
+  { key: 'showLinkedInSignIn', provider: 'linkedinProvider', label: 'LinkedIn' },
+  { key: 'showFacebookSignIn', provider: 'facebookProvider', label: 'Facebook' },
+] as const;
+
+function socialButtons(s: Settings): string {
+  const on = PROVIDERS.filter((p) => s[p.key]);
+  if (!on.length) return '';
+  return `<div class="shm-ja26-social" data-rel="social"><span class="shm-ja26-social-or">or apply with</span>${on
+    .map((p) => `<button type="button" class="shm-ja26-button is-outline is-small shm-ja26-provider" data-action="provider" data-provider="${p.provider}">${p.label}</button>`)
+    .join('')}</div>`;
+}
+
 function section(key: string, title: string, body: string, action = ''): string {
   return `<section class="shm-ja26-section" data-section="${key}">
     <div class="shm-ja26-section-head"><h3 class="shm-ja26-section-title">${title}</h3>${action}</div>
@@ -122,6 +137,7 @@ export function formHtml(s: Settings, state: FormState, jobTitle: string, jobLin
     </div>
     <input type="file" class="shm-ja26-file" data-rel="cv-input" accept="${esc(types)}" tabindex="-1" aria-hidden="true" />
     <div class="shm-ja26-cv" data-rel="cv-status" aria-live="polite"></div>
+    ${socialButtons(s)}
     <div class="shm-ja26-alt" data-rel="alt">
       ${s.showSeek ? '<a class="shm-ja26-seek" data-rel="seek" hidden></a>' : ''}
       ${s.showSignIn ? '<button type="button" class="shm-ja26-link" data-action="sign-in" data-rel="sign-in">Already have an account? Sign in</button>' : ''}

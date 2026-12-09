@@ -1,5 +1,5 @@
-// LAST UPDATED: 2026-12-09 15:30 AEDT (v0.1.74)
-// Change: the form claims the full row in Duda's flex layout (it loaded as a narrow sliver).
+// LAST UPDATED: 2026-12-09 16:30 AEDT (v0.1.75)
+// Change: Google, LinkedIn and Facebook sign-in buttons (through the site Login Dialog).
 // ===========================================================================
 // PASTE THIS ENTIRE FILE into the Duda widget's JavaScript tab.
 //
@@ -15,7 +15,7 @@
 // ===========================================================================
 (function () {
   var NAME = "job-apply-2026";
-  var TAG = "v0.1.74";
+  var TAG = "v0.1.75";
   var BUNDLE = "https://cdn.jsdelivr.net/gh/Shazamme-IO/shazamme-widgets@" + TAG + "/dist/" + NAME + "/0.1.0/widget.min.js";
   var SDK = "https://sdk.shazamme.io/js/shazamme-1.0.3.min.js";
   window.__shazSDKPromise = window.__shazSDKPromise || new Promise(function (res, rej) {

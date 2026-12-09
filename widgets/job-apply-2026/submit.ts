@@ -20,6 +20,7 @@ export interface Sdk {
   firebase(): { validateEmail(email: string): Promise<string[]>; create(email: string, password: string): Promise<{ uid: string }> };
   seek?(): Promise<{ getButton(): Promise<any>; getProfile(): Promise<any> }>;
   script?(src: string): Promise<unknown>;
+  oauth?(provider: string): void;
   plugin?: { screeningQuestions?(w: Bus, opts: Record<string, unknown>): Promise<ScreeningPlugin> };
 }
 
