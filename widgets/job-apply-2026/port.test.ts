@@ -128,6 +128,22 @@ describe('loading', () => {
     expect(gone.element.textContent).toContain('no longer available');
   });
 
+  it("claims the full row in Duda's flex layout, so it never collapses to a sliver", async () => {
+    const wrapper = document.createElement('div');
+    wrapper.className = 'widget-wrapper';
+    wrapper.style.flex = '0 1 auto';
+    document.body.appendChild(wrapper);
+    const element = document.createElement('div');
+    element.innerHTML = SHELL;
+    wrapper.appendChild(element);
+    await win.ShazammeWidget['job-apply-2026']({ element, data: { config: {}, inEditor: true, siteId: SITE }, $: undefined, shazamme: null });
+    for (const el of [element, wrapper]) {
+      expect(el.style.getPropertyValue('width')).toBe('100%');
+      expect(el.style.getPropertyPriority('width')).toBe('important');
+      expect(el.style.getPropertyValue('flex')).toBe('1 1 100%');
+    }
+  });
+
   it('honours the Content Editor switches', async () => {
     const { element } = await mount({ showExperience: 'false', showEducation: false, showSkills: 'false', showCoverLetter: 'false', showPhone: 'false', showConfirmEmail: 'true' });
     expect(element.querySelector('[data-section=experience]')).toBeNull();
