@@ -1,5 +1,5 @@
 /* shazamme-widgets — shazamme-widgets v0.1.0
- * Build b2b6a8a62dc4. Registers window.ShazammeWidget["<name>"].
+ * Build 3bba7fcc5153. Registers window.ShazammeWidget["<name>"].
  */
 "use strict";
 var __shazWidgetExport = (() => {
@@ -25,6 +25,7 @@ var __shazWidgetExport = (() => {
   var index_exports = {};
   __export(index_exports, {
     default: () => jobApply2026,
+    fillRow: () => fillRow,
     filledCount: () => filledCount,
     sitePath: () => sitePath
   });
@@ -759,7 +760,18 @@ var __shazWidgetExport = (() => {
   var PHONE_PLUGIN = "https://sdk.shazamme.io/js/plugin/libphonenumber/1.10.54/plugin.min.js";
   var LOCAL_SAVE_DELAY_MS = 600;
   var FLASH_MS = 2400;
+  function fillRow(element) {
+    const targets = [element, element.parentElement, element.closest(".widget-wrapper")];
+    for (const el of targets) {
+      if (!el || el === document.body) continue;
+      el.style.setProperty("flex", "1 1 100%", "important");
+      el.style.setProperty("width", "100%", "important");
+      el.style.setProperty("max-width", "100%", "important");
+      el.style.setProperty("min-width", "0", "important");
+    }
+  }
   function ensureRoot(element) {
+    fillRow(element);
     let root = element.querySelector(".shm-ja26");
     if (!root) {
       root = document.createElement("div");

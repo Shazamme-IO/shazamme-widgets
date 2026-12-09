@@ -1,8 +1,5 @@
-// LAST UPDATED: 2026-12-09 13:30 AEDT (v0.1.73, PENDING TAG)
-// Change: new widget. Job Apply 2026: the CV fills the form (shazamme-widgets-api), saved progress and incomplete applications on v2 sites.
-// PENDING TAG v0.1.73: the tag does not exist yet. Rick tags the merge commit of this PR v0.1.73
-// (latest existing tag v0.1.72). Do not paste this stub until
-// https://cdn.jsdelivr.net/gh/Shazamme-IO/shazamme-widgets@v0.1.73/dist/job-apply-2026/0.1.0/widget.min.js returns 200.
+// LAST UPDATED: 2026-12-09 15:30 AEDT (v0.1.74)
+// Change: the form claims the full row in Duda's flex layout (it loaded as a narrow sliver).
 // ===========================================================================
 // PASTE THIS ENTIRE FILE into the Duda widget's JavaScript tab.
 //
@@ -18,7 +15,7 @@
 // ===========================================================================
 (function () {
   var NAME = "job-apply-2026";
-  var TAG = "v0.1.73";
+  var TAG = "v0.1.74";
   var BUNDLE = "https://cdn.jsdelivr.net/gh/Shazamme-IO/shazamme-widgets@" + TAG + "/dist/" + NAME + "/0.1.0/widget.min.js";
   var SDK = "https://sdk.shazamme.io/js/shazamme-1.0.3.min.js";
   window.__shazSDKPromise = window.__shazSDKPromise || new Promise(function (res, rej) {

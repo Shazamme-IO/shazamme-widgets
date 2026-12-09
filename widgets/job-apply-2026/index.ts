@@ -32,7 +32,24 @@ type User = { candidate?: Candidate; isNew?: boolean; firstName?: string; lastNa
 type Libphone = { parsePhoneNumber(v: string, c: string): { country?: string; isValid(): boolean; formatInternational(): string } };
 type ListName = 'experience' | 'education';
 
+/**
+ * Duda's flex layout sizes a custom widget to its content, and the root is a size container
+ * (container-type: inline-size), which has no content width, so the form collapsed to a sliver.
+ * Claim the full row the way Job Results v2 does: inline !important beats Duda's stylesheet.
+ */
+export function fillRow(element: HTMLElement): void {
+  const targets = [element, element.parentElement, element.closest<HTMLElement>('.widget-wrapper')];
+  for (const el of targets) {
+    if (!el || el === document.body) continue;
+    el.style.setProperty('flex', '1 1 100%', 'important');
+    el.style.setProperty('width', '100%', 'important');
+    el.style.setProperty('max-width', '100%', 'important');
+    el.style.setProperty('min-width', '0', 'important');
+  }
+}
+
 function ensureRoot(element: HTMLElement): HTMLElement {
+  fillRow(element);
   let root = element.querySelector<HTMLElement>('.shm-ja26');
   if (!root) {
     root = document.createElement('div');
