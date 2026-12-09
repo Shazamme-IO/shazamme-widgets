@@ -35,9 +35,9 @@ const PAGE = `
 
 type Win = Record<string, any>;
 
-async function mount(user: unknown) {
+async function mount(user: unknown, config: Record<string, unknown> = { registerURL: { href: '/register' }, loginURL: { href: '/login' } }, page = PAGE) {
   const win = window as unknown as Win;
-  win.document.body.innerHTML = PAGE;
+  win.document.body.innerHTML = page;
   win.localStorage.clear();
   if (!win.jQuery) win.eval(JQUERY);
   const getScript = vi.spyOn(win.jQuery, 'getScript');
@@ -63,7 +63,7 @@ async function mount(user: unknown) {
   win.ShazammeWidget['quick-nav']({
     element: win.document.getElementById('widget')!,
     data: {
-      config: { registerURL: { href: '/register' }, loginURL: { href: '/login' } },
+      config,
       inEditor: false,
       siteId: 's1',
       page: 'home',
@@ -162,6 +162,43 @@ describe('quick-nav port', () => {
 
     expect($('.uqlRegisterBtn').attr('href')).toBe('/register');
     expect($('.uqlLoginBtn').attr('href')).toBe('/login');
+  });
+
+  // The widget HTML renders Duda's link setting as text, or empty on the mobile widget.
+  describe('Register button href when the template renders the link itself', () => {
+    const STRINGIFIED =
+      '{value=register, label=, type=page, href=/register, raw_url=/site/d4aff204/register?nee=true&ed=true&preview=true}';
+    const templated = (href: string) =>
+      PAGE.replace('<a class="uqlItem uqlRegisterBtn" data-href="registerURL">', `<a class="uqlItem uqlRegisterBtn" href="${href}">`);
+
+    it('replaces a stringified link object with the link href (desktop, HTTP 400)', async () => {
+      const { $ } = await mount(null, { registerURL: { href: '/register', raw_url: '/site/x/register?preview=true' } }, templated(STRINGIFIED));
+
+      expect($('.uqlRegisterBtn').attr('href')).toBe('/register');
+    });
+
+    it('falls back to /register when the link setting is empty (mobile, went home)', async () => {
+      const { $ } = await mount(null, {}, templated(''));
+
+      expect($('.uqlRegisterBtn').attr('href')).toBe('/register');
+    });
+
+    it.each([
+      ['a plain string', '/join', '/join'],
+      ['a stringified link object', STRINGIFIED, '/register'],
+      ['an object with a blank href', { href: '  ' }, '/register'],
+    ])('reads %s', async (_, registerURL, expected) => {
+      const { $ } = await mount(null, { registerURL }, templated(STRINGIFIED));
+
+      expect($('.uqlRegisterBtn').attr('href')).toBe(expected);
+    });
+
+    it('still wires a string link on a data-href element', async () => {
+      const { $ } = await mount(null, { registerURL: '/join', loginURL: { href: '/login' } });
+
+      expect($('.uqlRegisterBtn').attr('href')).toBe('/join');
+      expect($('.uqlLoginBtn').attr('href')).toBe('/login');
+    });
   });
 
   it('listens for sign-in from the login dialog', async () => {

@@ -1,5 +1,5 @@
 /* shazamme-widgets — shazamme-widgets v0.1.0
- * Build c3be4bb3cc89. Registers window.ShazammeWidget["<name>"].
+ * Build 6e7766dcbaa2. Registers window.ShazammeWidget["<name>"].
  */
 
 var __shazWidgetExport = (() => {
@@ -66,12 +66,20 @@ var __shazWidgetExport = (() => {
 
   // dist/.gen/quick-nav.index.js
   function legacyController(ctx) {
-    var _a, _b;
+    var _a;
     ensureScriptLoader();
     var data = ctx.data, element = ctx.element, $ = ctx.$ || window.jQuery || window.$, shazamme = ctx.shazamme || window.shazamme;
+    function linkHref(link) {
+      if (typeof link === "string") {
+        const text = link.trim();
+        const stringified = text.startsWith("{") && text.match(/(?:^|[{,]\s*)href=([^,}]*)/);
+        return stringified ? stringified[1].trim() : text;
+      }
+      return typeof (link == null ? void 0 : link.href) === "string" ? link.href.trim() : "";
+    }
     const Path = {
       home: data.config.pathHome || "home",
-      register: ((_a = data.config.registerURL) == null ? void 0 : _a.href) || "/register"
+      register: linkHref(data.config.registerURL) || "/register"
     };
     function UX() {
       this.el = $(element);
@@ -88,13 +96,13 @@ var __shazWidgetExport = (() => {
     let main = (w) => {
       shazamme.user().then((u) => {
         const manage = (u2) => {
-          var _a2, _b2, _c;
+          var _a2, _b, _c;
           if (u2 == null ? void 0 : u2.isVerified) {
             let ttl = /* @__PURE__ */ new Date();
             ttl.setMinutes(ttl.getMinutes() + 2);
             let user = {
               photo: `data:image/jpeg;base64,${(_a2 = u2.candidate) == null ? void 0 : _a2.photo}`,
-              greeting: ((_b2 = u2 == null ? void 0 : u2.candidate) == null ? void 0 : _b2.firstName) || (u2 == null ? void 0 : u2.firstName) || "Welcome",
+              greeting: ((_b = u2 == null ? void 0 : u2.candidate) == null ? void 0 : _b.firstName) || (u2 == null ? void 0 : u2.firstName) || "Welcome",
               is: u2.is,
               ttl
             };
@@ -143,16 +151,19 @@ var __shazWidgetExport = (() => {
       ux.el.find("[data-href]").each((_, i) => {
         let a = $(i);
         let link = data.config[a.attr("data-href")];
-        if (link) {
+        if (link && typeof link === "object") {
           a.attr({
-            href: link.href,
+            href: linkHref(link),
             label: link.label,
             raw_url: link.raw_url,
             type: link.type,
             page: link.page
           });
+        } else if (link) {
+          a.attr("href", linkHref(link));
         }
       });
+      ux.el.find(".uqlRegisterBtn").attr("href", Path.register);
       if (shazamme.bag("login-dialog-ready")) {
         ux.el.find(".uqlLoginBtn").on("click", function() {
           w.pub("login-dialog-show", { title: data.config.loginDialogTitle });
@@ -174,7 +185,7 @@ var __shazWidgetExport = (() => {
         ux.el.find(".uqprofilePic").attr("src", user.photo);
         ux.greet(user.greeting);
         ux.el.find("[data-user-role]").hide();
-        (_b = user.is) == null ? void 0 : _b.forEach((r) => {
+        (_a = user.is) == null ? void 0 : _a.forEach((r) => {
           ux.el.find(`[data-user-role]`).each((_, i) => {
             let el = $(i);
             if (r.startsWith(el.attr("data-user-role"))) {
