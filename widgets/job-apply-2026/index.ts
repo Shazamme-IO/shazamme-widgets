@@ -474,6 +474,14 @@ class JobApplyForm {
         this.saveNow();
         this.w?.pub('login-dialog-show');
         return;
+      case 'provider': {
+        const provider = btn.getAttribute('data-provider') ?? '';
+        if (!/^(google|linkedin|facebook)Provider$/.test(provider)) return;
+        this.saveNow();
+        if (this.w) this.w.pub('login-dialog-show', { provider, useSoftReg: true });
+        else if (provider === 'linkedinProvider') this.sdk?.oauth?.(provider);
+        return;
+      }
       case 'start-again':
         this.startAgain();
         return;
@@ -560,6 +568,8 @@ class JobApplyForm {
         greeting.textContent = `${this.s.greeting}${c.firstName ? ` ${String(c.firstName)}` : ''}!`;
       }
       if (signIn) signIn.hidden = true;
+      const social = this.q('[data-rel=social]');
+      if (social) social.hidden = true;
       this.savedCv = typeof c.cVFileContent === 'string' && c.cVFileContent ? { name: String(c.cVFileName || 'Resume'), content: c.cVFileContent } : null;
       this.useSaved = Boolean(this.savedCv) && !this.cv;
       this.renderResume();
@@ -574,6 +584,8 @@ class JobApplyForm {
     email?.removeAttribute('readonly');
     if (greeting) greeting.hidden = true;
     if (signIn) signIn.hidden = false;
+    const social = this.q('[data-rel=social]');
+    if (social) social.hidden = false;
     this.savedCv = null;
     this.useSaved = false;
     this.renderResume();

@@ -1,5 +1,5 @@
 /* shazamme-widgets — shazamme-widgets v0.1.0
- * Build 3bba7fcc5153. Registers window.ShazammeWidget["<name>"].
+ * Build 95696810f818. Registers window.ShazammeWidget["<name>"].
  */
 "use strict";
 var __shazWidgetExport = (() => {
@@ -450,6 +450,16 @@ var __shazWidgetExport = (() => {
   function skillChips(skills) {
     return skills.map((k, i) => `<li class="shm-ja26-chip">${esc(k)}<button type="button" data-action="skill-remove" data-index="${i}" aria-label="Remove ${esc(k)}">&times;</button></li>`).join("");
   }
+  var PROVIDERS = [
+    { key: "showGoogleSignIn", provider: "googleProvider", label: "Google" },
+    { key: "showLinkedInSignIn", provider: "linkedinProvider", label: "LinkedIn" },
+    { key: "showFacebookSignIn", provider: "facebookProvider", label: "Facebook" }
+  ];
+  function socialButtons(s2) {
+    const on = PROVIDERS.filter((p) => s2[p.key]);
+    if (!on.length) return "";
+    return `<div class="shm-ja26-social" data-rel="social"><span class="shm-ja26-social-or">or apply with</span>${on.map((p) => `<button type="button" class="shm-ja26-button is-outline is-small shm-ja26-provider" data-action="provider" data-provider="${p.provider}">${p.label}</button>`).join("")}</div>`;
+  }
   function section(key, title, body, action = "") {
     return `<section class="shm-ja26-section" data-section="${key}">
     <div class="shm-ja26-section-head"><h3 class="shm-ja26-section-title">${title}</h3>${action}</div>
@@ -467,6 +477,7 @@ var __shazWidgetExport = (() => {
     </div>
     <input type="file" class="shm-ja26-file" data-rel="cv-input" accept="${esc(types)}" tabindex="-1" aria-hidden="true" />
     <div class="shm-ja26-cv" data-rel="cv-status" aria-live="polite"></div>
+    ${socialButtons(s2)}
     <div class="shm-ja26-alt" data-rel="alt">
       ${s2.showSeek ? '<a class="shm-ja26-seek" data-rel="seek" hidden></a>' : ""}
       ${s2.showSignIn ? '<button type="button" class="shm-ja26-link" data-action="sign-in" data-rel="sign-in">Already have an account? Sign in</button>' : ""}
@@ -596,6 +607,9 @@ var __shazWidgetExport = (() => {
       trackIncomplete: bool(c, "trackIncomplete", true),
       showSeek: bool(c, "showSeek", false),
       showSignIn: bool(c, "showSignIn", true),
+      showGoogleSignIn: bool(c, "showGoogleSignIn", true),
+      showLinkedInSignIn: bool(c, "showLinkedInSignIn", true),
+      showFacebookSignIn: bool(c, "showFacebookSignIn", false),
       heading: str(c, "heading", "Apply for {job}"),
       intro: str(c, "intro", "Add your CV and we will fill in the form for you. You can check and change everything before you apply."),
       dropTitle: str(c, "dropTitle", "Drop your CV here or choose a file"),
@@ -1172,7 +1186,7 @@ var __shazWidgetExport = (() => {
       (_b = (_a = this.w) == null ? void 0 : _a.sub) == null ? void 0 : _b.call(_a, "site-auth", (u) => this.handleUser(u != null ? u : null));
     }
     action(action, btn) {
-      var _a, _b, _c;
+      var _a, _b, _c, _d, _e, _f;
       const list = this.listOf(btn);
       const index = Number((_a = btn.closest("[data-index]")) == null ? void 0 : _a.getAttribute("data-index"));
       const hasItem = list !== null && Number.isInteger(index);
@@ -1181,6 +1195,14 @@ var __shazWidgetExport = (() => {
           this.saveNow();
           (_b = this.w) == null ? void 0 : _b.pub("login-dialog-show");
           return;
+        case "provider": {
+          const provider = (_c = btn.getAttribute("data-provider")) != null ? _c : "";
+          if (!/^(google|linkedin|facebook)Provider$/.test(provider)) return;
+          this.saveNow();
+          if (this.w) this.w.pub("login-dialog-show", { provider, useSoftReg: true });
+          else if (provider === "linkedinProvider") (_e = (_d = this.sdk) == null ? void 0 : _d.oauth) == null ? void 0 : _e.call(_d, provider);
+          return;
+        }
         case "start-again":
           this.startAgain();
           return;
@@ -1193,7 +1215,7 @@ var __shazWidgetExport = (() => {
           this.scheduleSave();
           return;
         case "cover-choose":
-          (_c = this.q("[data-rel=cover-input]")) == null ? void 0 : _c.click();
+          (_f = this.q("[data-rel=cover-input]")) == null ? void 0 : _f.click();
           return;
         case "cover-remove": {
           this.cover = null;
@@ -1262,6 +1284,8 @@ var __shazWidgetExport = (() => {
           greeting.textContent = `${this.s.greeting}${c.firstName ? ` ${String(c.firstName)}` : ""}!`;
         }
         if (signIn) signIn.hidden = true;
+        const social2 = this.q("[data-rel=social]");
+        if (social2) social2.hidden = true;
         this.savedCv = typeof c.cVFileContent === "string" && c.cVFileContent ? { name: String(c.cVFileName || "Resume"), content: c.cVFileContent } : null;
         this.useSaved = Boolean(this.savedCv) && !this.cv;
         this.renderResume();
@@ -1276,6 +1300,8 @@ var __shazWidgetExport = (() => {
       email == null ? void 0 : email.removeAttribute("readonly");
       if (greeting) greeting.hidden = true;
       if (signIn) signIn.hidden = false;
+      const social = this.q("[data-rel=social]");
+      if (social) social.hidden = false;
       this.savedCv = null;
       this.useSaved = false;
       this.renderResume();

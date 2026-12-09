@@ -40,6 +40,9 @@ export interface Settings {
   // Apply with
   showSeek: boolean;
   showSignIn: boolean;
+  showGoogleSignIn: boolean;
+  showLinkedInSignIn: boolean;
+  showFacebookSignIn: boolean;
   // Wording
   heading: string;
   intro: string;
@@ -127,6 +130,9 @@ export function readSettings(c: Config): Settings {
 
     showSeek: bool(c, 'showSeek', false),
     showSignIn: bool(c, 'showSignIn', true),
+    showGoogleSignIn: bool(c, 'showGoogleSignIn', true),
+    showLinkedInSignIn: bool(c, 'showLinkedInSignIn', true),
+    showFacebookSignIn: bool(c, 'showFacebookSignIn', false),
 
     heading: str(c, 'heading', 'Apply for {job}'),
     intro: str(c, 'intro', 'Add your CV and we will fill in the form for you. You can check and change everything before you apply.'),
@@ -145,6 +151,6 @@ export const CONTENT_KEYS = [
   'showScreeningQuestions', 'profileToSummary',
   'privacyPolicyLink', 'privacyText', 'requireApproval', 'approvalText', 'showSubscription', 'subscriptionText',
   'saveProgress', 'trackIncomplete',
-  'showSeek', 'showSignIn',
+  'showSeek', 'showSignIn', 'showGoogleSignIn', 'showLinkedInSignIn', 'showFacebookSignIn',
   'heading', 'intro', 'dropTitle', 'dropHint', 'applyButtonText', 'greeting',
 ] as const;

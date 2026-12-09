@@ -144,6 +144,19 @@ describe('loading', () => {
     }
   });
 
+  it('offers Google and LinkedIn sign-in through the Login Dialog, and hides them once signed in', async () => {
+    const pub = vi.fn();
+    const sdk = fakeSdk({ register: vi.fn(() => ({ pub, sub: vi.fn() })) });
+    const { element } = await mount({}, { sdk });
+    const buttons = [...element.querySelectorAll<HTMLButtonElement>('[data-action=provider]')];
+    expect(buttons.map((b) => b.textContent)).toEqual(['Google', 'LinkedIn']);
+    buttons[0].click();
+    expect(pub).toHaveBeenCalledWith('login-dialog-show', { provider: 'googleProvider', useSoftReg: true });
+    const signedIn = await mount({ showFacebookSignIn: 'true' }, { sdk: fakeSdk({ user: vi.fn(async () => ({ candidate: { candidateID: 'C1', firstName: 'Jane', eMail: 'j@x.com' } })) }) });
+    expect(signedIn.element.querySelectorAll('[data-action=provider]')).toHaveLength(3);
+    expect(signedIn.element.querySelector<HTMLElement>('[data-rel=social]')!.hidden).toBe(true);
+  });
+
   it('honours the Content Editor switches', async () => {
     const { element } = await mount({ showExperience: 'false', showEducation: false, showSkills: 'false', showCoverLetter: 'false', showPhone: 'false', showConfirmEmail: 'true' });
     expect(element.querySelector('[data-section=experience]')).toBeNull();
