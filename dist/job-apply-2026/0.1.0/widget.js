@@ -1,5 +1,5 @@
 /* shazamme-widgets — shazamme-widgets v0.1.0
- * Build 95696810f818. Registers window.ShazammeWidget["<name>"].
+ * Build db69763c4b22. Registers window.ShazammeWidget["<name>"].
  */
 "use strict";
 var __shazWidgetExport = (() => {
@@ -457,8 +457,8 @@ var __shazWidgetExport = (() => {
   ];
   function socialButtons(s2) {
     const on = PROVIDERS.filter((p) => s2[p.key]);
-    if (!on.length) return "";
-    return `<div class="shm-ja26-social" data-rel="social"><span class="shm-ja26-social-or">or apply with</span>${on.map((p) => `<button type="button" class="shm-ja26-button is-outline is-small shm-ja26-provider" data-action="provider" data-provider="${p.provider}">${p.label}</button>`).join("")}</div>`;
+    if (!on.length && !s2.showSeek) return "";
+    return `<div class="shm-ja26-social" data-rel="social"><span class="shm-ja26-social-or">or apply with</span>${s2.showSeek ? '<a class="shm-ja26-seek" data-rel="seek" hidden></a>' : ""}${on.map((p) => `<button type="button" class="shm-ja26-button is-outline is-small shm-ja26-provider" data-action="provider" data-provider="${p.provider}">${p.label}</button>`).join("")}</div>`;
   }
   function section(key, title, body, action = "") {
     return `<section class="shm-ja26-section" data-section="${key}">
@@ -479,7 +479,6 @@ var __shazWidgetExport = (() => {
     <div class="shm-ja26-cv" data-rel="cv-status" aria-live="polite"></div>
     ${socialButtons(s2)}
     <div class="shm-ja26-alt" data-rel="alt">
-      ${s2.showSeek ? '<a class="shm-ja26-seek" data-rel="seek" hidden></a>' : ""}
       ${s2.showSignIn ? '<button type="button" class="shm-ja26-link" data-action="sign-in" data-rel="sign-in">Already have an account? Sign in</button>' : ""}
     </div>
   </section>`;
@@ -605,7 +604,7 @@ var __shazWidgetExport = (() => {
       subscriptionText: str(c, "subscriptionText", "Send me job alerts and news."),
       saveProgress: bool(c, "saveProgress", true),
       trackIncomplete: bool(c, "trackIncomplete", true),
-      showSeek: bool(c, "showSeek", false),
+      showSeek: bool(c, "showSeek", true),
       showSignIn: bool(c, "showSignIn", true),
       showGoogleSignIn: bool(c, "showGoogleSignIn", true),
       showLinkedInSignIn: bool(c, "showLinkedInSignIn", true),

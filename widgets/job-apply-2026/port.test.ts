@@ -144,6 +144,18 @@ describe('loading', () => {
     }
   });
 
+  it('shows the SEEK button in the same row when the site has SEEK, and nothing when it has not', async () => {
+    const seek = { getButton: vi.fn(async () => ({ status: true, response: { authUri: 'https://www.seek.com.au/oauth/x', label: 'Apply with SEEK', imageUri: 'https://www.seek.com.au/b.png' } })), getProfile: vi.fn() };
+    const withSeek = await mount({}, { sdk: fakeSdk({ seek: async () => seek }) });
+    await tick(10);
+    const link = withSeek.element.querySelector<HTMLAnchorElement>('[data-rel=social] [data-rel=seek]')!;
+    expect(link.hidden).toBe(false);
+    expect(link.href).toBe('https://www.seek.com.au/oauth/x');
+    const without = await mount({}, { sdk: fakeSdk({ seek: async () => ({ getButton: async () => ({ status: false }), getProfile: vi.fn() }) }) });
+    await tick(10);
+    expect(without.element.querySelector<HTMLElement>('[data-rel=seek]')!.hidden).toBe(true);
+  });
+
   it('offers Google and LinkedIn sign-in through the Login Dialog, and hides them once signed in', async () => {
     const pub = vi.fn();
     const sdk = fakeSdk({ register: vi.fn(() => ({ pub, sub: vi.fn() })) });

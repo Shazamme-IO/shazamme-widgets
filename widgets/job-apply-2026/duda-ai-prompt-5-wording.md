@@ -12,7 +12,7 @@ CV box
 - CV box hint | key: dropHint | type: text | default: PDF, Word or text, up to {size}MB | help: {size} is replaced by the largest file size.
 
 Other ways to apply
-- Show Apply with SEEK | key: showSeek | type: toggle | default: false | help: Needs SEEK set up for this site by Shazamme.
+- Apply with SEEK | key: showSeek | type: toggle | default: true | help: The SEEK button: the candidate's SEEK profile and resume fill the form. Shows only on sites with SEEK set up by Shazamme.
 - Apply with Google | key: showGoogleSignIn | type: toggle | default: true | help: A "Google" button: the candidate signs in with Google and their name and email fill in. Uses the site's Login Dialog.
 - Apply with LinkedIn | key: showLinkedInSignIn | type: toggle | default: true | help: A "LinkedIn" button, the same way. LinkedIn must be set up for the site.
 - Apply with Facebook | key: showFacebookSignIn | type: toggle | default: false | help: A "Facebook" button, the same way.

@@ -49,6 +49,7 @@
 .shm-ja26 .shm-ja26-social { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 14px 0 0; }
 .shm-ja26 .shm-ja26-social-or { width: 100%; color: var(--shm-ja26-muted); font-size: 14px; }
 .shm-ja26 .shm-ja26-provider { flex: 1 1 140px; }
+.shm-ja26 .shm-ja26-social .shm-ja26-seek { display: inline-flex; align-items: center; min-height: 44px; }
 
 /* Fields */
 .shm-ja26 .shm-ja26-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 20px; }

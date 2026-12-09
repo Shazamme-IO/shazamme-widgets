@@ -128,7 +128,7 @@ export function readSettings(c: Config): Settings {
     saveProgress: bool(c, 'saveProgress', true),
     trackIncomplete: bool(c, 'trackIncomplete', true),
 
-    showSeek: bool(c, 'showSeek', false),
+    showSeek: bool(c, 'showSeek', true),
     showSignIn: bool(c, 'showSignIn', true),
     showGoogleSignIn: bool(c, 'showGoogleSignIn', true),
     showLinkedInSignIn: bool(c, 'showLinkedInSignIn', true),

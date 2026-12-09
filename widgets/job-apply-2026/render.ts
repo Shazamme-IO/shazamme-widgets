@@ -110,10 +110,11 @@ export const PROVIDERS = [
   { key: 'showFacebookSignIn', provider: 'facebookProvider', label: 'Facebook' },
 ] as const;
 
+/** SEEK's button comes from the SDK (only on sites with SEEK set up), so it starts hidden. */
 function socialButtons(s: Settings): string {
   const on = PROVIDERS.filter((p) => s[p.key]);
-  if (!on.length) return '';
-  return `<div class="shm-ja26-social" data-rel="social"><span class="shm-ja26-social-or">or apply with</span>${on
+  if (!on.length && !s.showSeek) return '';
+  return `<div class="shm-ja26-social" data-rel="social"><span class="shm-ja26-social-or">or apply with</span>${s.showSeek ? '<a class="shm-ja26-seek" data-rel="seek" hidden></a>' : ''}${on
     .map((p) => `<button type="button" class="shm-ja26-button is-outline is-small shm-ja26-provider" data-action="provider" data-provider="${p.provider}">${p.label}</button>`)
     .join('')}</div>`;
 }
@@ -139,7 +140,6 @@ export function formHtml(s: Settings, state: FormState, jobTitle: string, jobLin
     <div class="shm-ja26-cv" data-rel="cv-status" aria-live="polite"></div>
     ${socialButtons(s)}
     <div class="shm-ja26-alt" data-rel="alt">
-      ${s.showSeek ? '<a class="shm-ja26-seek" data-rel="seek" hidden></a>' : ''}
       ${s.showSignIn ? '<button type="button" class="shm-ja26-link" data-action="sign-in" data-rel="sign-in">Already have an account? Sign in</button>' : ''}
     </div>
   </section>`;
