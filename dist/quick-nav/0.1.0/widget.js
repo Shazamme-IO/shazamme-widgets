@@ -1,5 +1,5 @@
 /* shazamme-widgets — shazamme-widgets v0.1.0
- * Build 6e7766dcbaa2. Registers window.ShazammeWidget["<name>"].
+ * Build 52c7a067193b. Registers window.ShazammeWidget["<name>"].
  */
 
 var __shazWidgetExport = (() => {
@@ -70,10 +70,11 @@ var __shazWidgetExport = (() => {
     ensureScriptLoader();
     var data = ctx.data, element = ctx.element, $ = ctx.$ || window.jQuery || window.$, shazamme = ctx.shazamme || window.shazamme;
     function linkHref(link) {
+      var _a2, _b;
       if (typeof link === "string") {
         const text = link.trim();
-        const stringified = text.startsWith("{") && text.match(/(?:^|[{,]\s*)href=([^,}]*)/);
-        return stringified ? stringified[1].trim() : text;
+        if (!text.startsWith("{")) return text;
+        return (_b = (_a2 = text.match(/(?:^|[{,]\s*)href=([^,}]*)/)) == null ? void 0 : _a2[1].trim()) != null ? _b : "";
       }
       return typeof (link == null ? void 0 : link.href) === "string" ? link.href.trim() : "";
     }
@@ -151,16 +152,17 @@ var __shazWidgetExport = (() => {
       ux.el.find("[data-href]").each((_, i) => {
         let a = $(i);
         let link = data.config[a.attr("data-href")];
-        if (link && typeof link === "object") {
+        const href = linkHref(link);
+        if (href && typeof link === "object") {
           a.attr({
-            href: linkHref(link),
+            href,
             label: link.label,
             raw_url: link.raw_url,
             type: link.type,
             page: link.page
           });
-        } else if (link) {
-          a.attr("href", linkHref(link));
+        } else if (href) {
+          a.attr("href", href);
         }
       });
       ux.el.find(".uqlRegisterBtn").attr("href", Path.register);

@@ -1,12 +1,11 @@
-// Duda hands a link setting over as an object ({ href, label, type, raw_url }), but the
-// widget HTML renders it as text ("{value=register, ... href=/register, ...}") and
-// older sites hold a plain string. Reduce any of those to the href alone.
+// A link setting is an object, a plain string, or (when the widget HTML renders it) "{value=..., href=/x, ...}" text.
 function linkHref(link) {
     if (typeof link === 'string') {
         const text = link.trim();
-        const stringified = text.startsWith('{') && text.match(/(?:^|[{,]\s*)href=([^,}]*)/);
 
-        return stringified ? stringified[1].trim() : text;
+        if (!text.startsWith('{')) return text;
+
+        return text.match(/(?:^|[{,]\s*)href=([^,}]*)/)?.[1].trim() ?? '';
     }
 
     return typeof link?.href === 'string' ? link.href.trim() : '';
@@ -121,21 +120,22 @@ let main = (w) => {
         let a = $(i);
         let link = data.config[a.attr('data-href')];
 
-        if (link && typeof link === 'object') {
+        const href = linkHref(link);
+
+        if (href && typeof link === 'object') {
             a.attr({
-                href: linkHref(link),
+                href,
                 label: link.label,
                 raw_url: link.raw_url,
                 type: link.type,
                 page: link.page,
             });
-        } else if (link) {
-            a.attr('href', linkHref(link));
+        } else if (href) {
+            a.attr('href', href);
         }
     })
 
-    // The Register button's href is rendered by the widget HTML, which turns the link
-    // setting into text (HTTP 400 on desktop) or leaves it empty (home page on mobile).
+    // The widget HTML renders this href as link-object text (400) or empty (home page).
     ux.el.find('.uqlRegisterBtn').attr('href', Path.register);
 
     if (shazamme.bag('login-dialog-ready')) {

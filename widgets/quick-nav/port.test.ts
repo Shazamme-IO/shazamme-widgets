@@ -187,6 +187,7 @@ describe('quick-nav port', () => {
       ['a plain string', '/join', '/join'],
       ['a stringified link object', STRINGIFIED, '/register'],
       ['an object with a blank href', { href: '  ' }, '/register'],
+      ['a stringified link object with no href', '{value=register, label=, type=page}', '/register'],
     ])('reads %s', async (_, registerURL, expected) => {
       const { $ } = await mount(null, { registerURL }, templated(STRINGIFIED));
 
@@ -198,6 +199,16 @@ describe('quick-nav port', () => {
 
       expect($('.uqlRegisterBtn').attr('href')).toBe('/join');
       expect($('.uqlLoginBtn').attr('href')).toBe('/login');
+    });
+
+    it.each([
+      ['an object with an empty href', { href: '' }],
+      ['a stringified link object with no href', '{value=login, label=, type=page}'],
+    ])('keeps a rendered data-href link when the setting is %s', async (_, loginURL) => {
+      const page = PAGE.replace('<a class="uqlItem uqlLoginBtn" data-href="loginURL">', '<a class="uqlItem uqlLoginBtn" data-href="loginURL" href="/kept">');
+      const { $ } = await mount(null, { loginURL }, page);
+
+      expect($('.uqlLoginBtn').attr('href')).toBe('/kept');
     });
   });
 
