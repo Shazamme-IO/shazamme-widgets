@@ -22,6 +22,10 @@ const install = new Function(`${src.slice(from, to)}\nreturn { installImageFallb
 const dialog = `<div class="file-button"><img src="https://irp.cdn-website.com/af796061/dms3rep/multi/opt/Upload+Button+%281%29-1920w.png" alt="" onerror="handleImageLoadError(this)"/><input type="file"/></div>`;
 
 describe('upload button image fallback', () => {
+  it('is installed only outside the Duda editor', () => {
+    expect(src).toMatch(/if \(!data\.inEditor\) \{\s*installImageFallback\(\);\s*installPageFixes\(\);\s*\}/);
+  });
+
   beforeEach(() => {
     delete (window as any).__szImageFallback;
     delete (window as any).handleImageLoadError;
@@ -46,6 +50,19 @@ describe('upload button image fallback', () => {
     expect(() => (window as any).handleImageLoadError(img)).not.toThrow();
     expect(img.getAttribute('src')).toBe(install.UPLOAD_BUTTON_SRC);
     expect(img.hasAttribute('onerror')).toBe(false);
+  });
+
+  it('drops srcset, sizes and picture sources so the dead image is not reused', () => {
+    document.body.innerHTML = '<div class="file-button"><picture><source srcset="/a.webp" type="image/webp"/><img src="/a.png" srcset="/a.png 1x, /b.png 2x" sizes="100vw" onerror="handleImageLoadError(this)"/></picture></div>';
+    install.installImageFallback();
+    const img = document.querySelector('.file-button img') as HTMLImageElement;
+
+    (window as any).handleImageLoadError(img);
+
+    expect(img.hasAttribute('srcset')).toBe(false);
+    expect(img.hasAttribute('sizes')).toBe(false);
+    expect(document.querySelectorAll('source')).toHaveLength(0);
+    expect(img.getAttribute('src')).toBe(install.UPLOAD_BUTTON_SRC);
   });
 
   it('swaps the image on a late error event without the inline handler', () => {

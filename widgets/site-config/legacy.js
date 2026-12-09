@@ -846,6 +846,9 @@ function repairUploadButtonImage(img) {
     if (img.getAttribute('src') === UPLOAD_BUTTON_SRC) return;
 
     img.removeAttribute('onerror');
+    img.removeAttribute('srcset');
+    img.removeAttribute('sizes');
+    img.closest('picture')?.querySelectorAll('source').forEach( source => source.remove() );
     img.setAttribute('src', UPLOAD_BUTTON_SRC);
 }
 
@@ -911,9 +914,10 @@ function installPageFixes() {
 }
 
 let main = (w) => {
-    installImageFallback();
-
-    if (!data.inEditor) installPageFixes();
+    if (!data.inEditor) {
+        installImageFallback();
+        installPageFixes();
+    }
 
     delete this._fileUploads;
     delete this._iconPicker;
