@@ -106,18 +106,24 @@ export function v2Drafts(sdk: DraftSdk, siteId: string, jobId: string, collect: 
       clearTimeout(timer);
       return send();
     },
+    // Before the real Apply Job: a pending save goes first, then no more may start.
     close() {
-      if (timer) clearTimeout(timer);
-      timer = null;
+      if (timer) {
+        clearTimeout(timer);
+        void send();
+      }
       closed = true;
       return inFlight;
     },
+    // The apply failed and the form is still open: keep saving, starting with what changed.
     reopen() {
       closed = false;
+      this.schedule();
     },
     forget() {
       sdk.store(key, null);
       draftID = null;
+      sentFiles = {};
     },
   };
 }

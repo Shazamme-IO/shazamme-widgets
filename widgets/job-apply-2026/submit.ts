@@ -108,7 +108,7 @@ export function candidateFields(state: FormState, s: Settings, extras: Extras, s
     phone: (s.showPhone && f.phone.trim()) || undefined,
     isActive: true,
     isValidated: true,
-    isSubscribed: s.showSubscription && extras.subscribe,
+    isSubscribed: s.showSubscription ? extras.subscribe : undefined,
     dudaSiteID: siteId,
   };
   if (extras.cv) {
@@ -187,8 +187,11 @@ export async function apply(sdk: Sdk, user: { candidate?: Record<string, unknown
     if (user?.candidate) {
       const candidateID = text(user.candidate.candidateID);
       if (candidateID && (await alreadyApplied(sdk, candidateID, text(app.jobID)))) return { ok: false, reason: 'duplicate' };
-      // Only what the form actually holds: an empty or hidden field never wipes the saved value.
-      const edit = Object.fromEntries(Object.entries(c).filter(([k, v]) => v !== undefined && !['dudaSiteID', 'defaultPhoneCountry', 'validatePhone', 'eMail'].includes(k)));
+      // Only what the form actually changed. An empty or hidden field never wipes a saved value,
+      // the salutation is not on this form, and an unticked alerts box never unsubscribes anyone.
+      const edit = Object.fromEntries(Object.entries(c).filter(([k, v]) => v !== undefined
+        && !['dudaSiteID', 'defaultPhoneCountry', 'validatePhone', 'eMail', 'salutation'].includes(k)
+        && !(k === 'isSubscribed' && v !== true)));
       const merged: Record<string, unknown> = { ...user.candidate, ...edit };
       if (!edit.cVFileContent) {
         merged.cVFileContent = user.candidate.cVFileContent;
@@ -202,7 +205,7 @@ export async function apply(sdk: Sdk, user: { candidate?: Record<string, unknown
     }
 
     const email = text(c.eMail);
-    let candidate: Record<string, unknown> = { ...c, candidateID: sdk.uuid(), password: sdk.uuid() };
+    let candidate: Record<string, unknown> = { ...c, isSubscribed: c.isSubscribed === true, candidateID: sdk.uuid(), password: sdk.uuid() };
     const methods = await sdk.firebase().validateEmail(email).catch((err: unknown) => {
       if (isCode(err, 'auth/invalid-email')) throw err;
       // Not a verdict on the address (rate limit, network): the create step decides.

@@ -125,10 +125,9 @@ class JobApplyForm {
   private restore(): string {
     if (!this.s.saveProgress) return '';
     const local = loadLocal(this.siteId, this.jobId);
-    if (!local || (!hasContent(local.state) && !local.cv)) return '';
+    if (!local || !hasContent(local.state)) return '';
     this.state = local.state;
-    this.cv = local.cv;
-    return `We kept your answers from ${day(local.savedAt)}, so you can carry on where you left off.`;
+    return `We kept your answers from ${day(local.savedAt)}. Add your CV again and carry on where you left off.`;
   }
 
   private scheduleSave(): void {
@@ -148,11 +147,12 @@ class JobApplyForm {
 
   private saveNow(): void {
     if (!this.v2 || this.done || !this.s.saveProgress) return;
-    saveLocal(this.siteId, this.jobId, { state: this.state, cv: this.cv });
+    saveLocal(this.siteId, this.jobId, { state: this.state });
   }
 
   private startAgain(): void {
     clearLocal(this.siteId, this.jobId);
+    this.drafts?.forget();
     this.state = emptyState();
     this.cv = null;
     this.cover = null;

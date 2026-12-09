@@ -151,9 +151,16 @@ describe('v2 incomplete applications', () => {
       { jobID: 'J1', resumeRemoved: true },
     ]);
     expect(submit.calls[0]).toMatchObject({ action: 'Save Draft Application', dudaSiteID: 'abcd1234', draftID: 'draft-1' });
+    form = { ...form, candidate: { eMail: 'jane@example.com', firstName: 'Last edit' } };
+    d.schedule();
     await d.close();
+    expect(submit.calls.at(-1)?.candidate).toMatchObject({ firstName: 'Last edit' });
     expect(store.get('applicationDraft:J1')).toBe('draft-1');
     d.forget();
     expect(d.id()).toBeNull();
+    d.reopen();
+    form = { ...form, files: { resume: { name: 'cv.pdf', content: 'QUJD' } } };
+    await d.flush();
+    expect(submit.calls.at(-1)?.application).toMatchObject({ resumeFile: 'QUJD' });
   });
 });

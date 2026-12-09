@@ -1,5 +1,5 @@
 /* shazamme-widgets — shazamme-widgets v0.1.0
- * Build 751b1eed8a84. Registers window.ShazammeWidget["<name>"].
+ * Build f336c6bd344e. Registers window.ShazammeWidget["<name>"].
  */
 "use strict";
 var __shazWidgetExport = (() => {
@@ -202,8 +202,7 @@ var __shazWidgetExport = (() => {
   }
 
   // widgets/job-apply-2026/recovery.ts
-  var LOCAL_TTL_MS = 14 * 24 * 60 * 60 * 1e3;
-  var MAX_STORED_CV = 15e5;
+  var LOCAL_TTL_MS = 7 * 24 * 60 * 60 * 1e3;
   var draftKey = (siteId, jobId) => `shm-ja26-draft:${siteId}:${jobId}`;
   function storage() {
     try {
@@ -222,12 +221,9 @@ var __shazWidgetExport = (() => {
         store == null ? void 0 : store.removeItem(draftKey(siteId, jobId));
         return null;
       }
-      const cv = d.cv;
-      const validCv = cv && typeof cv.name === "string" && typeof cv.base64 === "string" && /^[A-Za-z0-9+/=]*$/.test(cv.base64) ? { name: cv.name.slice(0, 120), base64: cv.base64, size: Number(cv.size) || 0 } : null;
       return {
         savedAt: d.savedAt,
-        state: stateFromStored(d.state),
-        cv: validCv
+        state: stateFromStored(d.state)
       };
     } catch (e) {
       return null;
@@ -235,16 +231,11 @@ var __shazWidgetExport = (() => {
   }
   function saveLocal(siteId, jobId, draft, now = Date.now()) {
     const store = storage();
-    if (!store || !hasContent(draft.state) && !draft.cv) return;
-    const cv = draft.cv && draft.cv.base64.length <= MAX_STORED_CV ? draft.cv : null;
-    const write = (withCv) => store.setItem(draftKey(siteId, jobId), JSON.stringify({ v: 1, savedAt: now, state: draft.state, cv: withCv }));
+    if (!store) return;
     try {
-      write(cv);
+      if (!hasContent(draft.state)) store.removeItem(draftKey(siteId, jobId));
+      else store.setItem(draftKey(siteId, jobId), JSON.stringify({ v: 1, savedAt: now, state: draft.state }));
     } catch (e) {
-      try {
-        write(null);
-      } catch (e2) {
-      }
     }
   }
   function clearLocal(siteId, jobId) {
@@ -328,18 +319,24 @@ var __shazWidgetExport = (() => {
         clearTimeout(timer);
         return send();
       },
+      // Before the real Apply Job: a pending save goes first, then no more may start.
       close() {
-        if (timer) clearTimeout(timer);
-        timer = null;
+        if (timer) {
+          clearTimeout(timer);
+          void send();
+        }
         closed = true;
         return inFlight;
       },
+      // The apply failed and the form is still open: keep saving, starting with what changed.
       reopen() {
         closed = false;
+        this.schedule();
       },
       forget() {
         sdk.store(key, null);
         draftID = null;
+        sentFiles = {};
       }
     };
   }
@@ -658,7 +655,7 @@ var __shazWidgetExport = (() => {
       phone: s2.showPhone && f.phone.trim() || void 0,
       isActive: true,
       isValidated: true,
-      isSubscribed: s2.showSubscription && extras.subscribe,
+      isSubscribed: s2.showSubscription ? extras.subscribe : void 0,
       dudaSiteID: siteId
     };
     if (extras.cv) {
@@ -715,7 +712,7 @@ var __shazWidgetExport = (() => {
       if (user == null ? void 0 : user.candidate) {
         const candidateID = text(user.candidate.candidateID);
         if (candidateID && await alreadyApplied(sdk, candidateID, text(app.jobID))) return { ok: false, reason: "duplicate" };
-        const edit = Object.fromEntries(Object.entries(c).filter(([k, v]) => v !== void 0 && !["dudaSiteID", "defaultPhoneCountry", "validatePhone", "eMail"].includes(k)));
+        const edit = Object.fromEntries(Object.entries(c).filter(([k, v]) => v !== void 0 && !["dudaSiteID", "defaultPhoneCountry", "validatePhone", "eMail", "salutation"].includes(k) && !(k === "isSubscribed" && v !== true)));
         const merged = { ...user.candidate, ...edit };
         if (!edit.cVFileContent) {
           merged.cVFileContent = user.candidate.cVFileContent;
@@ -728,7 +725,7 @@ var __shazWidgetExport = (() => {
         return (done2 == null ? void 0 : done2.status) === false ? { ok: false, reason: "failed", message: text(done2 == null ? void 0 : done2.message) } : { ok: true };
       }
       const email = text(c.eMail);
-      let candidate = { ...c, candidateID: sdk.uuid(), password: sdk.uuid() };
+      let candidate = { ...c, isSubscribed: c.isSubscribed === true, candidateID: sdk.uuid(), password: sdk.uuid() };
       const methods = await sdk.firebase().validateEmail(email).catch((err) => {
         if (isCode(err, "auth/invalid-email")) throw err;
         return [];
@@ -844,10 +841,9 @@ var __shazWidgetExport = (() => {
     restore() {
       if (!this.s.saveProgress) return "";
       const local = loadLocal(this.siteId, this.jobId);
-      if (!local || !hasContent(local.state) && !local.cv) return "";
+      if (!local || !hasContent(local.state)) return "";
       this.state = local.state;
-      this.cv = local.cv;
-      return `We kept your answers from ${day(local.savedAt)}, so you can carry on where you left off.`;
+      return `We kept your answers from ${day(local.savedAt)}. Add your CV again and carry on where you left off.`;
     }
     scheduleSave() {
       var _a;
@@ -866,11 +862,12 @@ var __shazWidgetExport = (() => {
     }
     saveNow() {
       if (!this.v2 || this.done || !this.s.saveProgress) return;
-      saveLocal(this.siteId, this.jobId, { state: this.state, cv: this.cv });
+      saveLocal(this.siteId, this.jobId, { state: this.state });
     }
     startAgain() {
-      var _a;
+      var _a, _b;
       clearLocal(this.siteId, this.jobId);
+      (_a = this.drafts) == null ? void 0 : _a.forget();
       this.state = emptyState();
       this.cv = null;
       this.cover = null;
@@ -881,7 +878,7 @@ var __shazWidgetExport = (() => {
       this.renderResume();
       this.status(null);
       this.banner("", false);
-      if ((_a = this.user) == null ? void 0 : _a.candidate) this.fillFromCandidate(this.user.candidate);
+      if ((_b = this.user) == null ? void 0 : _b.candidate) this.fillFromCandidate(this.user.candidate);
     }
     // ---- rendering -------------------------------------------------------------------------------
     q(sel) {

@@ -244,8 +244,9 @@ describe('incomplete applications (v2 only)', () => {
     await tick(700);
     const again = await mount({}, { sdk: v2() });
     expect($<HTMLInputElement>(again.element, '[data-field=lastName]').value).toBe('Citizen');
-    expect($(again.element, '.shm-ja26-attached-name').textContent).toBe('cv2.docx');
-    expect($(again.element, '[data-rel=banner]').textContent).toContain('We kept your answers');
+    expect(again.element.querySelector('.shm-ja26-attached-name')).toBeNull();
+    expect(localStorage.getItem(`shm-ja26-draft:${SITE}:J1`)).not.toContain(btoa('hello'));
+    expect($(again.element, '[data-rel=banner]').textContent).toContain('Add your CV again');
     ($(again.element, '[data-action=start-again]') as HTMLButtonElement).click();
     expect($<HTMLInputElement>(again.element, '[data-field=lastName]').value).toBe('');
     expect(localStorage.getItem(`shm-ja26-draft:${SITE}:J1`)).toBeNull();
@@ -293,6 +294,15 @@ describe('signed-in profile', () => {
     await submit(element);
     const edit = sdk.submit.mock.calls.find((c) => c[0].action === 'Edit Candidate Info')![0];
     expect(edit).toMatchObject({ phone: '0400000000', mobile: '0411111111' });
+  });
+
+  it('keeps the saved salutation and never unsubscribes from job alerts', async () => {
+    const candidate = { candidateID: 'C1', salutation: 'Dr', firstName: 'Jane', surname: 'Citizen', eMail: 'jane@example.com', phone: '1', isSubscribed: true, cVFileContent: 'QQ==' };
+    const sdk = fakeSdk({ user: vi.fn(async () => ({ candidate })) });
+    const { element } = await mount({}, { sdk });
+    await submit(element);
+    const edit = sdk.submit.mock.calls.find((c) => c[0].action === 'Edit Candidate Info')![0];
+    expect(edit).toMatchObject({ salutation: 'Dr', isSubscribed: true });
   });
 });
 
