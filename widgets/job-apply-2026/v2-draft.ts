@@ -121,6 +121,8 @@ export function v2Drafts(sdk: DraftSdk, siteId: string, jobId: string, collect: 
       this.schedule();
     },
     forget() {
+      if (timer) clearTimeout(timer);
+      timer = null;
       sdk.store(key, null);
       draftID = null;
       sentFiles = {};

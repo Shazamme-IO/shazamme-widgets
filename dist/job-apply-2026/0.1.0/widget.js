@@ -1,5 +1,5 @@
 /* shazamme-widgets — shazamme-widgets v0.1.0
- * Build f336c6bd344e. Registers window.ShazammeWidget["<name>"].
+ * Build b2b6a8a62dc4. Registers window.ShazammeWidget["<name>"].
  */
 "use strict";
 var __shazWidgetExport = (() => {
@@ -334,6 +334,8 @@ var __shazWidgetExport = (() => {
         this.schedule();
       },
       forget() {
+        if (timer) clearTimeout(timer);
+        timer = null;
         sdk.store(key, null);
         draftID = null;
         sentFiles = {};
