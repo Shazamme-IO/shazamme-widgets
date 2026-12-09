@@ -1,6 +1,19 @@
+// A link setting is an object, a plain string, or (when the widget HTML renders it) "{value=..., href=/x, ...}" text.
+function linkHref(link) {
+    if (typeof link === 'string') {
+        const text = link.trim();
+
+        if (!text.startsWith('{')) return text;
+
+        return text.match(/(?:^|[{,]\s*)href=([^,}]*)/)?.[1].trim() ?? '';
+    }
+
+    return typeof link?.href === 'string' ? link.href.trim() : '';
+}
+
 const Path = {
     home: data.config.pathHome || 'home',
-    register: data.config.registerURL?.href || '/register',
+    register: linkHref(data.config.registerURL) || '/register',
 }
 
 function UX() {
@@ -107,16 +120,23 @@ let main = (w) => {
         let a = $(i);
         let link = data.config[a.attr('data-href')];
 
-        if (link) {
+        const href = linkHref(link);
+
+        if (href && typeof link === 'object') {
             a.attr({
-                href: link.href,
+                href,
                 label: link.label,
                 raw_url: link.raw_url,
                 type: link.type,
                 page: link.page,
             });
+        } else if (href) {
+            a.attr('href', href);
         }
     })
+
+    // The widget HTML renders this href as link-object text (400) or empty (home page).
+    ux.el.find('.uqlRegisterBtn').attr('href', Path.register);
 
     if (shazamme.bag('login-dialog-ready')) {
         ux.el.find('.uqlLoginBtn').on('click', function() {
