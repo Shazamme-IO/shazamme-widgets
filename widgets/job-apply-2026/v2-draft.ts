@@ -1,4 +1,4 @@
-// Incomplete applications on v2 sites (SDK 2.x), the recruiter's side of the abandoned cart.
+// Incomplete applications on v2 sites, the recruiter's side of the abandoned cart.
 // Same contract as the Application Form's draft saver (shazamme-widgets PR #98, backend
 // Shazamme-backend#367): once there is a valid email the form is saved with
 // "Save Draft Application", files only when they change, and the real Apply Job carries the
@@ -8,7 +8,6 @@
 export const V2_DRAFT_DELAY_MS = 1500;
 
 interface DraftSdk {
-  _v?: unknown;
   uuid(): string;
   store(key: string, value?: unknown): unknown;
   submit(payload: Record<string, unknown>): Promise<{ status?: boolean; message?: string } | undefined>;
@@ -20,8 +19,13 @@ export interface DraftForm {
   files: { resume?: { name: string; content: string } | null; cover?: { name: string; content: string } | null };
 }
 
-export function isV2(sdk: { _v?: unknown } | null | undefined): boolean {
-  return parseInt(String(sdk?._v ?? '0'), 10) >= 2;
+/**
+ * The SDK's own rule (shazamme.js isV2Site): a v2 site's API is not Vinyl's shazamme.io.
+ * v2 sites still run SDK 1.x, so the SDK version can't tell them apart.
+ */
+export function isV2(site: { ApiUrl?: unknown } | null | undefined): boolean {
+  const api = typeof site?.ApiUrl === 'string' ? site.ApiUrl : '';
+  return api !== '' && !/^https:\/\/(staging\.)?shazamme\.io\/?$/.test(api);
 }
 
 export interface V2Drafts {

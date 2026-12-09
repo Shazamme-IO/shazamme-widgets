@@ -38,7 +38,7 @@ function fakeSdk(over: Record<string, unknown> = {}) {
   return {
     ready: vi.fn(async () => undefined),
     register: vi.fn(() => ({ pub: vi.fn(), sub: vi.fn() })),
-    site: vi.fn(async () => ({ siteID: 'S1', isLive: true })),
+    site: vi.fn(async () => ({ siteID: 'S1', isLive: true, ApiUrl: 'https://shazamme.io' })),
     fetch: vi.fn(async () => JOB),
     submit,
     user: vi.fn(async () => null),
@@ -242,7 +242,7 @@ describe('applying', () => {
 
   it('asks an existing account to sign in, keeping the answers', async () => {
     const pub = vi.fn();
-    const sdk = fakeSdk({ _v: '2.0.0', firebase: () => ({ validateEmail: vi.fn(async () => ['password']), create: vi.fn() }), register: vi.fn(() => ({ pub, sub: vi.fn() })) });
+    const sdk = fakeSdk({ site: vi.fn(async () => ({ siteID: 'S1', isLive: true, ApiUrl: 'https://api.shazamme.com' })), firebase: () => ({ validateEmail: vi.fn(async () => ['password']), create: vi.fn() }), register: vi.fn(() => ({ pub, sub: vi.fn() })) });
     const { element } = await mount({}, { sdk });
     await chooseCv(element);
     await submit(element);
@@ -277,7 +277,7 @@ describe('applying', () => {
 });
 
 describe('incomplete applications (v2 only)', () => {
-  const v2 = () => fakeSdk({ _v: '2.0.0' });
+  const v2 = () => fakeSdk({ _v: '1.1.10', site: vi.fn(async () => ({ siteID: 'S1', isLive: true, ApiUrl: 'https://api.shazamme.com' })) });
 
   it('brings back saved answers and the CV on a v2 site, and can start again', async () => {
     const first = await mount({}, { sdk: v2() });

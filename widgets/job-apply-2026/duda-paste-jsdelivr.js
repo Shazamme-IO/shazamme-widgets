@@ -1,5 +1,5 @@
 // LAST UPDATED: 2026-12-09 16:30 AEDT (v0.1.75)
-// Change: Google, LinkedIn and Facebook sign-in buttons (through the site Login Dialog).
+// Change: Google, LinkedIn, Facebook and SEEK apply buttons; incomplete applications now detect v2 sites by their API (v2 runs SDK 1.x).
 // ===========================================================================
 // PASTE THIS ENTIRE FILE into the Duda widget's JavaScript tab.
 //

@@ -127,9 +127,11 @@ describe('links', () => {
 });
 
 describe('v2 incomplete applications', () => {
-  it('only on SDK 2.x', () => {
-    expect(isV2({ _v: '2.1.0' })).toBe(true);
-    expect(isV2({ _v: '1.0.3' })).toBe(false);
+  it("uses the SDK's rule: a v2 site's API is not shazamme.io, whatever the SDK version", () => {
+    expect(isV2({ ApiUrl: 'https://api.shazamme.com' })).toBe(true);
+    expect(isV2({ ApiUrl: 'https://shazamme.io' })).toBe(false);
+    expect(isV2({ ApiUrl: 'https://staging.shazamme.io' })).toBe(false);
+    expect(isV2({})).toBe(false);
     expect(isV2(undefined)).toBe(false);
   });
   it('saves once there is an email, sends a file once, and marks a removed file', async () => {

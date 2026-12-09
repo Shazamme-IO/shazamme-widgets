@@ -10,7 +10,7 @@ import type { Settings } from './settings';
 export interface Sdk {
   ready?(siteId: string, page?: unknown): Promise<unknown> | unknown;
   register?(name: string, data: unknown, singleton?: boolean): Bus | undefined;
-  site(): Promise<{ siteID: string; isLive?: boolean }>;
+  site(): Promise<{ siteID: string; isLive?: boolean; ApiUrl?: string }>;
   fetch(desc: Record<string, unknown>): Promise<any>;
   submit(payload: Record<string, unknown>): Promise<any>;
   user(refresh?: boolean): Promise<any>;

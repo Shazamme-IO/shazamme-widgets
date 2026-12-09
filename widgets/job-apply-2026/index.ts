@@ -104,6 +104,7 @@ class JobApplyForm {
     private readonly job: JobInfo | null,
     private readonly inEditor: boolean,
     private readonly $: ((el: Element) => unknown) | null,
+    private readonly onV2 = false,
   ) {}
 
   destroy(): void {
@@ -114,7 +115,7 @@ class JobApplyForm {
   }
 
   mount(): void {
-    this.v2 = !this.inEditor && Boolean(this.sdk) && isV2(this.sdk as { _v?: unknown });
+    this.v2 = !this.inEditor && this.onV2;
     const restored = this.v2 ? this.restore() : '';
     this.root.innerHTML = formHtml(this.s, this.state, this.job?.title ?? '', jobLine(this.job));
     this.form = this.root.querySelector('form')!;
@@ -839,7 +840,8 @@ export default async function jobApply2026(ctx: WidgetContext): Promise<void> {
     }
     sdk.store('applicationURL', window.location.href);
     sdk.store('jobID', jobId);
-    form = new JobApplyForm(root, s, sdk, w, siteId, jobId, job, false, jq);
+    const site = await sdk.site().catch(() => null);
+    form = new JobApplyForm(root, s, sdk, w, siteId, jobId, job, false, jq, isV2(site as { ApiUrl?: unknown } | null));
     form.mount();
   } catch (err) {
     if (!alive) return;

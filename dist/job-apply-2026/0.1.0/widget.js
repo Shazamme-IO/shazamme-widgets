@@ -1,5 +1,5 @@
 /* shazamme-widgets — shazamme-widgets v0.1.0
- * Build db69763c4b22. Registers window.ShazammeWidget["<name>"].
+ * Build eefb74c5125a. Registers window.ShazammeWidget["<name>"].
  */
 "use strict";
 var __shazWidgetExport = (() => {
@@ -249,9 +249,9 @@ var __shazWidgetExport = (() => {
 
   // widgets/job-apply-2026/v2-draft.ts
   var V2_DRAFT_DELAY_MS = 1500;
-  function isV2(sdk) {
-    var _a;
-    return parseInt(String((_a = sdk == null ? void 0 : sdk._v) != null ? _a : "0"), 10) >= 2;
+  function isV2(site) {
+    const api = typeof (site == null ? void 0 : site.ApiUrl) === "string" ? site.ApiUrl : "";
+    return api !== "" && !/^https:\/\/(staging\.)?shazamme\.io\/?$/.test(api);
   }
   var EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
   var UNKNOWN = "\0unknown";
@@ -805,7 +805,7 @@ var __shazWidgetExport = (() => {
     return filled.reduce((n, k) => n + (k === "experience" ? state.experience.length : k === "education" ? state.education.length : 1), 0);
   }
   var JobApplyForm = class {
-    constructor(root, s2, sdk, w, siteId, jobId, job, inEditor, $) {
+    constructor(root, s2, sdk, w, siteId, jobId, job, inEditor, $, onV2 = false) {
       this.root = root;
       this.s = s2;
       this.sdk = sdk;
@@ -815,6 +815,7 @@ var __shazWidgetExport = (() => {
       this.job = job;
       this.inEditor = inEditor;
       this.$ = $;
+      this.onV2 = onV2;
       this.state = emptyState();
       this.cv = null;
       this.cover = null;
@@ -839,7 +840,7 @@ var __shazWidgetExport = (() => {
     }
     mount() {
       var _a, _b;
-      this.v2 = !this.inEditor && Boolean(this.sdk) && isV2(this.sdk);
+      this.v2 = !this.inEditor && this.onV2;
       const restored = this.v2 ? this.restore() : "";
       this.root.innerHTML = formHtml(this.s, this.state, (_b = (_a = this.job) == null ? void 0 : _a.title) != null ? _b : "", jobLine(this.job));
       this.form = this.root.querySelector("form");
@@ -1549,7 +1550,8 @@ var __shazWidgetExport = (() => {
       }
       sdk.store("applicationURL", window.location.href);
       sdk.store("jobID", jobId);
-      form = new JobApplyForm(root, s2, sdk, w, siteId, jobId, job, false, jq);
+      const site = await sdk.site().catch(() => null);
+      form = new JobApplyForm(root, s2, sdk, w, siteId, jobId, job, false, jq, isV2(site));
       form.mount();
     } catch (err) {
       if (!alive) return;
