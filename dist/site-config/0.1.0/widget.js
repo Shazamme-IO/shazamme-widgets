@@ -1,5 +1,5 @@
 /* shazamme-widgets — shazamme-widgets v0.1.0
- * Build 89d28305276d. Registers window.ShazammeWidget["<name>"].
+ * Build a7c11114f26e. Registers window.ShazammeWidget["<name>"].
  */
 
 var __shazWidgetExport = (() => {
@@ -652,6 +652,31 @@ var __shazWidgetExport = (() => {
       });
       start();
     }
+    const UPLOAD_BUTTON_SRC = "data:image/svg+xml;utf8," + encodeURIComponent(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="220" height="52" viewBox="0 0 220 52"><rect width="220" height="52" rx="8" fill="#1f2937"/><path d="M32 33v-12m0 0l-6 6m6-6l6 6M24 37h16" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><text x="52" y="32" fill="#fff" font-family="Arial,Helvetica,sans-serif" font-size="16" font-weight="600">Upload a file</text></svg>'
+    );
+    function repairUploadButtonImage(img) {
+      var _a;
+      if (!img || img.tagName !== "IMG" || !((_a = img.closest) == null ? void 0 : _a.call(img, ".file-button"))) return;
+      if (img.getAttribute("src") === UPLOAD_BUTTON_SRC) return;
+      img.removeAttribute("onerror");
+      img.setAttribute("src", UPLOAD_BUTTON_SRC);
+    }
+    function installImageFallback() {
+      if (window.__szImageFallback) return;
+      window.__szImageFallback = true;
+      if (typeof window.handleImageLoadError !== "function") {
+        window.handleImageLoadError = (img) => {
+          if (!img) return;
+          img.onerror = null;
+          repairUploadButtonImage(img);
+        };
+      }
+      document.querySelectorAll(".file-button img").forEach((img) => {
+        if (img.complete && img.naturalWidth === 0) repairUploadButtonImage(img);
+      });
+      document.addEventListener("error", (e) => repairUploadButtonImage(e.target), true);
+    }
     function installPageFixes() {
       if (window.__szPageFixes) return;
       window.__szPageFixes = true;
@@ -680,6 +705,7 @@ var __shazWidgetExport = (() => {
       run();
     }
     let main = (w) => {
+      installImageFallback();
       if (!data.inEditor) installPageFixes();
       delete this._fileUploads;
       delete this._iconPicker;
