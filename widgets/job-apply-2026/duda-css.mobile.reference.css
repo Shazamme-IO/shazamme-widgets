@@ -1,0 +1,8 @@
+/* Job Apply 2026: Mobile CSS tab (767px and below). Only what differs from the shared CSS. */
+.shm-ja26 .shm-ja26-heading { font-size: 24px; }
+.shm-ja26 .shm-ja26-section { padding: 18px 16px; border-radius: 12px; }
+.shm-ja26 .shm-ja26-grid { grid-template-columns: minmax(0, 1fr); }
+.shm-ja26 .shm-ja26-drop { min-height: 120px; padding: 20px 16px; }
+.shm-ja26 .shm-ja26-button { padding: 14px 24px; }
+.shm-ja26 .shm-ja26-button.is-small { padding: 10px 16px; }
+.shm-ja26 input, .shm-ja26 textarea { font-size: 16px; }
