@@ -1,0 +1,5 @@
+/* Job Apply 2026: Desktop CSS tab (768px and up). Only what differs from the shared CSS. */
+.shm-ja26 .shm-ja26-section { padding: 28px 32px; }
+.shm-ja26 .shm-ja26-submit { width: auto; min-width: 280px; }
+.shm-ja26 .shm-ja26-finish { display: flex; flex-direction: column; align-items: flex-start; }
+.shm-ja26 .shm-ja26-finish .shm-ja26-message { align-self: stretch; }
