@@ -1,14 +1,18 @@
-// LAST UPDATED: 2026-11-27 17:47 AEDT (v0.1.70)
+// LAST UPDATED: 2026-12-10 AEDT (v0.1.76, PENDING TAG)
 // Change: New widget. Job Board, search panel, filters with live counts (a sheet on mobile) and job cards with sort and pages. Reads every collection page (5 at a time, 4s timeout, waits up to 1.5s for Duda's collections API); an empty collection shows the no-jobs message; comma keywords match any term; a row with no currency reads as AUD; Back past the last page shows the last page; page buttons say "Page N"; Esc closes only the top sheet.
+// PENDING TAG v0.1.76: the tag does not exist yet (latest existing tag is v0.1.75; v0.1.70 is taken and has no
+// job-board bundle). Rick tags the merge commit of Shazamme-IO/shazamme-widgets PR #90 v0.1.76 (or the next free
+// tag, then bump TAG below). Do not paste this stub until
+// https://cdn.jsdelivr.net/gh/Shazamme-IO/shazamme-widgets@v0.1.76/dist/job-board/0.1.0/widget.min.js returns 200.
 // ===========================================================================
 // PASTE THIS ENTIRE FILE into the Duda widget's JavaScript tab, replacing the
 // existing widget JS.
 //
-// Raw JS only — do NOT add <script> tags. Duda wraps this tab in
+// Raw JS only, do NOT add <script> tags. Duda wraps this tab in
 // function(element, data, api){ ... }; a literal <script> is a syntax error
 // that kills the whole widget.
 //
-// Job Board, served from GIT via jsDelivr at a pinned tag — no CloudFront deploy
+// Job Board, served from GIT via jsDelivr at a pinned tag, no CloudFront deploy
 // needed. The HTML, CSS, Desktop CSS and Mobile CSS tabs keep their pieces: the
 // CSS styles the widget before this script runs, and the Design Editor writes to
 // those selectors.
@@ -17,7 +21,7 @@
 // ===========================================================================
 (function () {
   var NAME = "job-board";
-  var TAG = "v0.1.70";
+  var TAG = "v0.1.76";
   var BUNDLE = "https://cdn.jsdelivr.net/gh/Shazamme-IO/shazamme-widgets@" + TAG + "/dist/" + NAME + "/0.1.0/widget.min.js";
   var SDK = "https://sdk.shazamme.io/js/shazamme-1.0.3.min.js";
   // One script tag per page, however many copies of the widget share it.

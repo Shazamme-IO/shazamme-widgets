@@ -2,6 +2,7 @@
 .shm-jb *, .shm-jb *::before, .shm-jb *::after { box-sizing: border-box; }
 .shm-jb .shm-jb-loading { min-height: 480px; margin: 0; padding: 24px 0; font-size: 15px; color: #5B6070; }
 .shm-jb [hidden] { display: none !important; }
+.shm-jb.is-ready .shm-jb-loading { display: none; }
 
 /* Search panel. Overlaps the section above by the "Pull the search panel up" setting. */
 .shm-jb .shm-jb-search {
@@ -88,7 +89,8 @@
 .shm-jb .shm-jb-btn-primary { border-color: #101423; background-color: #101423; color: #F7F5EF; }
 .shm-jb .shm-jb-btn-primary:hover { border-color: #3A4056; background-color: #3A4056; color: #F7F5EF; }
 .shm-jb .shm-jb-btn-secondary { border-color: #101423; background-color: transparent; color: #101423; }
-.shm-jb .shm-jb-btn-secondary:hover:not(:disabled) { border-color: #101423; background-color: #101423; color: #F7F5EF; }
+.shm-jb .shm-jb-btn-secondary:hover { border-color: #101423; background-color: #101423; color: #F7F5EF; }
+.shm-jb .shm-jb-btn-secondary:disabled:hover { background-color: transparent; color: #101423; }
 
 /* Filters: a sidebar from 1024px (Desktop CSS), a panel behind the Filters button below that. */
 .shm-jb .shm-jb-open { display: none; }
@@ -269,6 +271,10 @@
   .shm-jb .shm-jb-side-foot { display: flex; gap: 12px; padding: 14px 20px calc(14px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid #DAD6CB; background-color: #F7F5EF; }
   .shm-jb .shm-jb-side-foot .shm-jb-clear { flex: 0 0 auto; }
   .shm-jb .shm-jb-side-foot .shm-jb-apply { flex: 1 1 auto; }
+}
+
+@media (forced-colors: active) {
+  .shm-jb .shm-jb-check:checked { border-color: Highlight; background-color: Highlight; box-shadow: inset 0 0 0 4px Canvas; forced-color-adjust: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
