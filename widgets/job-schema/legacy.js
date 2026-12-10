@@ -245,18 +245,88 @@ if (data && data.inEditor) {
 // the HTML tab has rendered a JobPosting with every value empty, which is reported as
 // an invalid posting on a page that has none. Take it off the page, but only when the
 // HTML tab agrees there is no title: a block that carries one is left as it is.
-var script = host.querySelector('script.jobSchema');
-var title = str(cfg.jobTitle);
-if (!title) {
-  if (script && /"title"\s*:\s*"\s*"/.test(script.textContent)) { script.parentNode.removeChild(script); }
+function removeEmptyBlock() {
+  var block = host.querySelector('script.jobSchema');
+  if (block && /"title"\s*:\s*"\s*"/.test(block.textContent)) { block.parentNode.removeChild(block); }
+}
+
+function render() {
+  var title = str(cfg.jobTitle);
+  if (!title) {
+    removeEmptyBlock();
+    return;
+  }
+  var script = host.querySelector('script.jobSchema');
+  if (!script) {
+    script = document.createElement('script');
+    script.type = 'application/ld+json';
+    script.className = 'jobSchema';
+    host.appendChild(script);
+  }
+  // "<" is escaped so a </script> inside a description can never end the block.
+  script.textContent = JSON.stringify(buildPosting(title)).replace(/</g, '\\u003c');
+}
+
+// A dynamic page bound to a slim job index (Aequor: 15k jobs, too many for Duda's Jobs
+// collection) can bind only jobID. With the siteID input set, read the job from the feed
+// by id. Bound inputs keep priority; the record only fills the empty ones.
+// ShazammeStackSync#3681.
+var JOB_FEED = 'https://shazamme.io/job-results/';
+var UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function inputsFromRecord(job) {
+  var origin = /^https?:\/\/[^\/]+/i.exec(str(job.jobURL));
+  return {
+    jobTitle: job.jobName,
+    Description: job.fullDescription,
+    worktype: job.workTypeGoogleSEO || job.workType,
+    // UTC first: Google rejected the feed's "07-Dec-2026" shape before the bundle
+    // learnt to convert it, and sites bind datePosted to addedOnUTC for that reason.
+    datePosted: job.addedOnUTC || job.postedDate,
+    validThrough: job.expiryDate,
+    address: job.address,
+    city: job.city,
+    state: job.state,
+    postalCode: job.postalCode,
+    country: job.country,
+    salaryFrom: job.salaryFrom,
+    salaryTo: job.salaryTo,
+    salaryType: job.salaryTypeGoogleSEO || job.salaryType,
+    currencyCode: job.currencyCode,
+    advertiserName: job.advertiserName,
+    advertiserImageURL: job.advertiserImageURL,
+    siteUri: origin ? origin[0] : ''
+  };
+}
+
+function withRecord(job) {
+  var merged = inputsFromRecord(job);
+  for (var k in cfg) {
+    if (str(cfg[k])) { merged[k] = cfg[k]; }
+  }
+  return merged;
+}
+
+var jobId = str(cfg.jobID);
+var siteId = str(cfg.siteID);
+if (str(cfg.jobTitle) || !UUID.test(jobId) || !UUID.test(siteId) || typeof fetch !== 'function') {
+  render();
   return;
 }
 
-if (!script) {
-  script = document.createElement('script');
-  script.type = 'application/ld+json';
-  script.className = 'jobSchema';
-  host.appendChild(script);
-}
-// "<" is escaped so a </script> inside a description can never end the block.
-script.textContent = JSON.stringify(buildPosting(title)).replace(/</g, '\\u003c');
+// The HTML tab's block has no title until the job arrives; do not leave it on the page
+// while the request is out, or for good if it never settles.
+removeEmptyBlock();
+fetch(JOB_FEED + siteId + '/' + jobId)
+  .then(function (res) {
+    if (!res.ok) { throw new Error('HTTP ' + res.status); }
+    return res.json();
+  })
+  .then(function (body) {
+    if (body && body.data) { cfg = withRecord(body.data); }
+    render();
+  })
+  .catch(function (e) {
+    console.warn('[job-schema] job ' + jobId + ' could not be read; no JobPosting on this page', e);
+    removeEmptyBlock();
+  });

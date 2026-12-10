@@ -1,5 +1,5 @@
 /* shazamme-widgets — shazamme-widgets v0.1.0
- * Build 52262a9e29c2. Registers window.ShazammeWidget["<name>"].
+ * Build a9e495d90a2c. Registers window.ShazammeWidget["<name>"].
  */
 
 var __shazWidgetExport = (() => {
@@ -828,7 +828,7 @@ var __shazWidgetExport = (() => {
           html.push(
             `<div class="filter-toggle ${activeFilter2[type] && activeFilter2[type].indexOf(f2.id) >= 0 ? " active" : ""}"
                     href="javascript:void(0)"
-                    data-rel="${!defaultFilter[type] || defaultFilter[type].indexOf(f2.id) === -1 ? "filter-toggle" : ""}"
+                    data-rel="filter-toggle"
                     data-filter-type="${type}"
                     data-filter-value="${f2.id}"
                     ${f2.seo && `data-filter-path="${f2.seo}"` || ""}
@@ -869,7 +869,6 @@ var __shazWidgetExport = (() => {
         filterList.find(`[data-filter-type=${type}]`).remove();
         filterList.find(`[data-filter-parent-type=${type}]`).remove();
         filterList.append(html.join(""));
-        filterList.find(".filter-toggle.active").not("[data-rel=filter-toggle]").find("input[type=checkbox]").remove();
         filterList.find(".filter-toggle.active > input[type=checkbox]").attr("checked", "checked");
         if (collapsible) {
           filterList.find(`[data-rel=filter-group][data-filter-type=${type}]`).click(function() {
@@ -889,7 +888,6 @@ var __shazWidgetExport = (() => {
             sender.el.find(`[data-rel=filter-attribute] [data-filter-type="${type}"][data-filter-value="${id}"]`).html(`<input type="checkbox" /> ${map[id].value} (${count})`);
           }
           let filterList2 = sender.el.find("[data-rel=filter-attribute]");
-          filterList2.find(".filter-toggle.active").not("[data-rel=filter-toggle]").find("input[type=checkbox]").remove();
           filterList2.find(".filter-toggle.active > input[type=checkbox]").attr("checked", "checked");
         }, 300);
       };
@@ -915,7 +913,7 @@ var __shazWidgetExport = (() => {
           html.push(`
                  <a class="filter-toggle filter-nested ${active || visible || ""}"
                     href="javascript:void(0)"
-                    data-rel="${!defaultFilter[type] || defaultFilter[type].indexOf(f2.id) === -1 ? "filter-toggle" : ""}"
+                    data-rel="filter-toggle"
                     data-filter-type="${type}"
                     data-filter-parent-type="${parentType}"
                     data-filter-parent-value="${parent.id}"
@@ -933,7 +931,6 @@ var __shazWidgetExport = (() => {
         } else {
           filterList.find(`[data-filter-type="${parentType}"][data-filter-value="${parent.id}"]`).removeClass("collapsible");
         }
-        filterList.find(".filter-toggle.active").not("[data-rel=filter-toggle]").find("input[type=checkbox]").remove();
         filterList.find(".filter-toggle.active > input[type=checkbox]").attr("checked", "checked");
       };
       this.showSalaryFilter = (opts) => {
@@ -1127,6 +1124,13 @@ var __shazWidgetExport = (() => {
       direction: "desc"
     };
     let savedJobs = [];
+    const sideFilterTypes = ["professionID", "roleID", "state", "city", "country", "workTypeID", "workModelID", "customField1", "customField2"];
+    const narrowToDefault = (selected, defaults) => {
+      const key = (v) => `${v}`.trim().toLowerCase();
+      const defaultKeys = Array.isArray(defaults) ? defaults.map(key) : [];
+      const narrowed = (selected || []).filter((v) => defaultKeys.indexOf(key(v)) >= 0);
+      return narrowed.length > 0 ? narrowed : [...selected || [], ...defaults || []];
+    };
     let mergedFilters = () => {
       let filters = {};
       for (let fType in defaultFilter) {
@@ -1144,7 +1148,7 @@ var __shazWidgetExport = (() => {
         } else if (typeof activeFilter[fType] === "number" && !isNaN(activeFilter[fType])) {
           filters[fType] = activeFilter[fType];
         } else {
-          filters[fType] = [...activeFilter[fType] || [], ...defaultFilter[fType] || []];
+          filters[fType] = sideFilterTypes.indexOf(fType) >= 0 ? narrowToDefault(activeFilter[fType], defaultFilter[fType]) : [...activeFilter[fType] || [], ...defaultFilter[fType] || []];
         }
       }
       return filters;
@@ -1265,14 +1269,14 @@ var __shazWidgetExport = (() => {
               if ((f2 == null ? void 0 : f2.length) > 0) {
                 f2.filter((x) => x.parent).sort((x, y) => x.parent > y.parent ? 1 : -1).forEach((c) => {
                   if ((p == null ? void 0 : p.id) !== c.parent) {
-                    ux.showSubFilters(groupType, p, group, fType, active);
+                    ux.showSubFilters(groupType, p, group, fType, activeFilter);
                     p = validFilter[groupType].find((x) => x.id === c.parent);
                     group = [];
                   }
                   group.push(c);
                 });
               }
-              ux.showSubFilters(groupType, p, group, fType, active);
+              ux.showSubFilters(groupType, p, group, fType, activeFilter);
             };
             const enableEv = (ev) => {
               let filter = $(ev.target);
@@ -1382,15 +1386,15 @@ var __shazWidgetExport = (() => {
                 delete active[x];
               }
             }
-            data.config.showClassificationFilter && ux.showFilters(data.config.classification || "Classification", category, "professionID", null, data.config.classificationCollapse, active, []);
-            !data.config.useSubFilters && data.config.showSubClassificationFilter && ux.showFilters(data.config.subclassification || "Sub Classification", subCategory, "roleID", data.config.showClassificationFilter && "professionID", data.config.subclassificationCollapse, active, []);
-            data.config.showLocationFilter && ux.showFilters(data.config.location || "Location", state, "state", null, data.config.locationCollapse, active, []);
-            !data.config.useSubFilters && data.config.showAreaFilter && ux.showFilters(data.config.area || "Area", city, "city", data.config.showLocationFilter && "state", data.config.areaCollapse, active, []);
-            data.config.showCountryFilter && ux.showFilters(data.config.country || "Country", country, "country", null, data.config.countryCollapse, active, []);
-            data.config.showWorkTypeFilter && ux.showFilters(data.config.worktype || "Work Type", workType, "workTypeID", null, data.config.workTypeCollapse, active, []);
-            data.config.showWorkModelFilter && ux.showFilters(data.config.workModel || "Work Model", workModel, "workModelID", null, data.config.workModelCollapse, active, []);
-            data.config.showCustomField1Filter && ux.showFilters(data.config.customField1 || "Custom Field 1", custom1, "customField1", null, data.config.customField1Collapse, active, []);
-            data.config.showCustomField2Filter && ux.showFilters(data.config.customField2 || "Custom Field 1", custom2, "customField2", null, data.config.customField2Collapse, active, []);
+            data.config.showClassificationFilter && ux.showFilters(data.config.classification || "Classification", category, "professionID", null, data.config.classificationCollapse, activeFilter, []);
+            !data.config.useSubFilters && data.config.showSubClassificationFilter && ux.showFilters(data.config.subclassification || "Sub Classification", subCategory, "roleID", data.config.showClassificationFilter && "professionID", data.config.subclassificationCollapse, activeFilter, []);
+            data.config.showLocationFilter && ux.showFilters(data.config.location || "Location", state, "state", null, data.config.locationCollapse, activeFilter, []);
+            !data.config.useSubFilters && data.config.showAreaFilter && ux.showFilters(data.config.area || "Area", city, "city", data.config.showLocationFilter && "state", data.config.areaCollapse, activeFilter, []);
+            data.config.showCountryFilter && ux.showFilters(data.config.country || "Country", country, "country", null, data.config.countryCollapse, activeFilter, []);
+            data.config.showWorkTypeFilter && ux.showFilters(data.config.worktype || "Work Type", workType, "workTypeID", null, data.config.workTypeCollapse, activeFilter, []);
+            data.config.showWorkModelFilter && ux.showFilters(data.config.workModel || "Work Model", workModel, "workModelID", null, data.config.workModelCollapse, activeFilter, []);
+            data.config.showCustomField1Filter && ux.showFilters(data.config.customField1 || "Custom Field 1", custom1, "customField1", null, data.config.customField1Collapse, activeFilter, []);
+            data.config.showCustomField2Filter && ux.showFilters(data.config.customField2 || "Custom Field 1", custom2, "customField2", null, data.config.customField2Collapse, activeFilter, []);
             if (data.config.useSubFilters) {
               if (data.config.showAreaFilter) {
                 setTimeout(() => {
@@ -1865,6 +1869,15 @@ var __shazWidgetExport = (() => {
 .section-job-result-filter .section-keyword-search .filter-field[type=date] {
     padding-right: 64px;
 }`;
+    const FilterTickStyle = `
+.dmCustomWidget .section-job-result-filter .filter-toggle {
+    align-items: center;
+}`;
+    const centreFilterTicks = () => {
+      if (!document.getElementById("shm-jr-ticks")) {
+        $('<style id="shm-jr-ticks">').text(FilterTickStyle).appendTo(document.head);
+      }
+    };
     const prettifyClearButtons = (root) => {
       if (!document.getElementById("shm-jr-clear")) {
         $('<style id="shm-jr-clear">').text(ClearStyle).appendTo(document.head);
@@ -1874,6 +1887,7 @@ var __shazWidgetExport = (() => {
     const main = (w) => {
       var _a, _b, _c;
       prettifyClearButtons(ux.el);
+      centreFilterTicks();
       activeFilter = filtersFromParams();
       defaultFilter = filtersFromParams(true);
       toggleView(ux.el.find(`[data-device-default=${data.device}]`).attr("data-view"));
