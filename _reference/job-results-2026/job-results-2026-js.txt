@@ -2661,8 +2661,11 @@ const main = (w) => {
         Path.login      = site?.configuration?.pathLogin      || Path.login;
         Path.alerts     = site?.configuration?.pathAlerts     || Path.alerts;
         Path.dashboard  = site?.configuration?.pathDashboard  || Path.dashboard;
-        Path.jobApply   = site?.configuration?.pathJobApply   || Path.jobApply;
-        Path.jobDetails = site?.configuration?.pathJobDetails || Path.jobDetails;
+        // A page set on this widget (e.g. /en-gb/job-details on a language site) beats the site-wide path; site config only replaces the default.
+        const ownPath = (value, fallback) => value && value !== fallback ? value : null;
+
+        Path.jobApply   = ownPath(data.config.applicationPage, '/job-application') || site?.configuration?.pathJobApply   || Path.jobApply;
+        Path.jobDetails = ownPath(data.config.detailsPage, '/job-details')         || site?.configuration?.pathJobDetails || Path.jobDetails;
 
         if ((site?.configuration?.jobLocalization || site?.configuration?.jobFieldMap) && !(Collection.job.lang || Collection.job.fieldMap)) {
             shazamme.site().then( s => {
