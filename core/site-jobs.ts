@@ -26,6 +26,8 @@ export const COLLECTION_PAGE_SIZE = 100;
 export const COLLECTION_MAX_PAGES = 20;
 /** How long a widget waits for the collection before using the Shazamme job feed instead. */
 export const COLLECTION_TIMEOUT_MS = 4000;
+/** A collection read shared by every copy on the page stops after this long, whatever any one caller does. */
+const SHARED_READ_MAX_MS = 60000;
 /** Duda can add dmAPI.loadCollectionsAPI a moment after the widget runs: look again every 50ms for up to 1.5s. */
 export const DMAPI_POLL_MS = 50;
 export const DMAPI_WAIT_MS = 1500;
@@ -199,12 +201,17 @@ export async function loadCollectionJobs(name: string, inEditor: boolean, signal
   const key = `collection:${name}`;
   const hit = cache.get(key);
   if (hit && !inEditor) return hit;
-  const pending = waitForCollectionsApi(DMAPI_WAIT_MS, signal)
+  // A read shared by every copy on the page belongs to none of them: one caller giving up must not stop it, so it
+  // answers to its own long limit, not the first caller's signal.
+  let stopped = false;
+  const own: ReadSignal | undefined = inEditor ? signal : { get aborted() { return stopped; } };
+  const cap = inEditor ? undefined : setTimeout(() => { stopped = true; }, SHARED_READ_MAX_MS);
+  const pending = waitForCollectionsApi(DMAPI_WAIT_MS, own)
     .then((loader) => loader())
-    .then((api) => readAllPages(name, (n) => api.data(name).pageSize(COLLECTION_PAGE_SIZE).pageNumber(n).get(), signal));
+    .then((api) => readAllPages(name, (n) => api.data(name).pageSize(COLLECTION_PAGE_SIZE).pageNumber(n).get(), own));
   if (!inEditor) {
     cache.set(key, pending);
-    pending.catch(() => cache.delete(key));
+    pending.then(() => clearTimeout(cap), () => { clearTimeout(cap); cache.delete(key); });
   }
   return pending;
 }
@@ -324,8 +331,9 @@ function withTimeout<T>(work: Promise<T>, ms: number, what: string, onLate?: () 
 /**
  * Jobs from the named Duda collection when it can be read within 4 seconds, else the Shazamme job feed. An empty
  * collection is a real answer (the site has no live jobs) and is used as it is; only a failed or slow read falls
- * back. A blank collection name goes straight to the feed. A late read is stopped when the time runs out, and in
- * the editor when the caller's signal is aborted (on the live site the read is shared by every copy on the page).
+ * back. A blank collection name goes straight to the feed. In the editor a late read is stopped when the time runs
+ * out or the caller's signal is aborted. On the live site the read is shared by every copy on the page: each caller
+ * races its own 4 seconds, and a caller giving up leaves the shared read running for the others.
  */
 export async function loadJobsFrom(
   collection: string,
@@ -339,7 +347,7 @@ export async function loadJobsFrom(
     let late = false;
     const read: ReadSignal = {
       get aborted() {
-        return late || (inEditor && !!signal?.aborted);
+        return inEditor && (late || !!signal?.aborted);
       },
     };
     try {

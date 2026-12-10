@@ -70,6 +70,10 @@ describe('job-feed-2026 chip card salary from the live feed', () => {
     expect(await pay(live('+ super'))).toBe('$150,000 – $170,000 + super');
   });
 
+  it('reads a row with no currency as AUD, so the card matches the Job Board', async () => {
+    expect(await pay(live('+ super', { currencyCode: '', currencySymbol: '' }))).toBe('$150,000 – $170,000 + super');
+  });
+
   it('shows the hourly amount before "per hour + super"', async () => {
     expect(await pay(live('per hour + super', { salaryFrom: '55', salaryTo: '65', realSalaryFrom: 55, realSalaryTo: 65, salaryType: 'Hourly' }))).toBe('$55 – $65 per hour + super');
   });

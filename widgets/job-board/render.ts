@@ -27,6 +27,7 @@ export function shellHtml(id: string, s: Settings, state: State): string {
       `<aside class="shm-jb-side" id="${id}-side" aria-labelledby="${id}-side-title">` +
       `<div class="shm-jb-side-head"><h2 class="shm-jb-side-title" id="${id}-side-title">${esc(s.filtersTitle)}</h2>` +
       `<button type="button" class="shm-jb-close" aria-label="${esc(s.closeText)}">${CLOSE}</button></div>` +
+      '<p class="shm-jb-sr shm-jb-side-status" role="status" aria-live="polite"></p>' +
       '<div class="shm-jb-facets"></div>' +
       '<div class="shm-jb-side-foot">' +
       `<button type="button" class="shm-jb-btn shm-jb-btn-secondary shm-jb-clear">${esc(s.clearText)}</button>` +
@@ -99,12 +100,12 @@ export function cardHtml(c: Card, s: Settings): string {
     c.workModel && `<span class="shm-jb-card-model">${esc(c.workModel)}</span>`,
   ].filter(Boolean).join('');
   return (
-    `<li class="shm-jb-item"><a class="shm-jb-card" href="${esc(c.href)}">` +
+    `<li class="shm-jb-item">${c.href ? `<a class="shm-jb-card" href="${esc(c.href)}">` : '<div class="shm-jb-card">'}` +
     (c.label ? `<span class="shm-jb-card-label">${esc(c.label)}</span>` : '') +
     `<${tag} class="shm-jb-card-title">${esc(c.title)}</${tag}>` +
     (meta ? `<span class="shm-jb-card-meta">${meta}</span>` : '') +
     `<span class="shm-jb-card-arrow" aria-hidden="true">${ARROW}</span>` +
-    '</a></li>'
+    `${c.href ? '</a>' : '</div>'}</li>`
   );
 }
 

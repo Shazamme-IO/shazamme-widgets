@@ -243,13 +243,29 @@ describe('review 3 fix #7: bounded, stoppable paging', () => {
     const asked: number[] = [];
     (window as unknown as Row).dmAPI = { loadCollectionsAPI: async () => ({ data: () => { let p = 0; const q = { pageSize: () => q, pageNumber: (x: number) => ((p = x), q), get: () => { const n = p; asked.push(n); return new Promise((r) => setTimeout(() => r({ values: rows(100).map((x, i) => item(x, n * 100 + i)) }), 1000)); } }; return q; } }) };
     const sdk = { site: async () => ({ siteID: 's1' }), fetch: async () => [] };
-    const pending = loadJobsFrom('Jobs', sdk, {}, false, 2500);
+    const pending = loadJobsFrom('Jobs', sdk, {}, true, 2500);
     await vi.advanceTimersByTimeAsync(2600);
     expect((await pending).source).toBe('feed');
     const seen = asked.length;
     await vi.advanceTimersByTimeAsync(10000);
     expect(asked.length).toBe(seen);
     expect(seen).toBeLessThanOrEqual(4);
+  });
+
+  it('on the live site one caller giving up does not stop the read the others share', async () => {
+    vi.useFakeTimers();
+    const asked: number[] = [];
+    (window as unknown as Row).dmAPI = { loadCollectionsAPI: async () => ({ data: () => { let p = 0; const q = { pageSize: () => q, pageNumber: (x: number) => ((p = x), q), get: () => { const n = p; asked.push(n); return new Promise((r) => setTimeout(() => r({ values: [item({ jobName: 'Late job', activeStatus: true }, 0)] }), 3000)); } }; return q; } }) };
+    const sdk = { site: async () => ({ siteID: 's1' }), fetch: async () => rows(2).map(item) };
+    const quick = loadJobsFrom('Jobs', sdk, {}, false, 1000);
+    const patient = loadJobsFrom('Jobs', sdk, {}, false, 10000);
+    await vi.advanceTimersByTimeAsync(1100);
+    expect((await quick).source).toBe('feed');
+    await vi.advanceTimersByTimeAsync(3000);
+    const out = await patient;
+    expect(out.source).toBe('collection');
+    expect(out.jobs.map((j) => j.fields.jobName)).toEqual(['Late job']);
+    expect((await loadCollectionJobs('Jobs', false)).length).toBe(1);
   });
 
   it('a newer run stops the older read through the caller\'s signal', async () => {

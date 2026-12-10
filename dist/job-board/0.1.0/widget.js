@@ -1,5 +1,5 @@
 /* shazamme-widgets — shazamme-widgets v0.1.0
- * Build b3eb59a2368e. Registers window.ShazammeWidget["<name>"].
+ * Build 3befb38f9b02. Registers window.ShazammeWidget["<name>"].
  */
 "use strict";
 var __shazWidgetExport = (() => {
@@ -32,6 +32,7 @@ var __shazWidgetExport = (() => {
   var COLLECTION_PAGE_SIZE = 100;
   var COLLECTION_MAX_PAGES = 20;
   var COLLECTION_TIMEOUT_MS = 4e3;
+  var SHARED_READ_MAX_MS = 6e4;
   var DMAPI_POLL_MS = 50;
   var DMAPI_WAIT_MS = 1500;
   var COLLECTION_CONCURRENCY = 5;
@@ -139,10 +140,20 @@ var __shazWidgetExport = (() => {
     const key = `collection:${name}`;
     const hit = cache.get(key);
     if (hit && !inEditor) return hit;
-    const pending = waitForCollectionsApi(DMAPI_WAIT_MS, signal).then((loader) => loader()).then((api) => readAllPages(name, (n) => api.data(name).pageSize(COLLECTION_PAGE_SIZE).pageNumber(n).get(), signal));
+    let stopped = false;
+    const own = inEditor ? signal : { get aborted() {
+      return stopped;
+    } };
+    const cap = inEditor ? void 0 : setTimeout(() => {
+      stopped = true;
+    }, SHARED_READ_MAX_MS);
+    const pending = waitForCollectionsApi(DMAPI_WAIT_MS, own).then((loader) => loader()).then((api) => readAllPages(name, (n) => api.data(name).pageSize(COLLECTION_PAGE_SIZE).pageNumber(n).get(), own));
     if (!inEditor) {
       cache.set(key, pending);
-      pending.catch(() => cache.delete(key));
+      pending.then(() => clearTimeout(cap), () => {
+        clearTimeout(cap);
+        cache.delete(key);
+      });
     }
     return pending;
   }
@@ -243,7 +254,7 @@ var __shazWidgetExport = (() => {
       let late = false;
       const read = {
         get aborted() {
-          return late || inEditor && !!(signal == null ? void 0 : signal.aborted);
+          return inEditor && (late || !!(signal == null ? void 0 : signal.aborted));
         }
       };
       try {
@@ -527,16 +538,22 @@ var __shazWidgetExport = (() => {
     }).filter((f) => f.options.length > 0);
     return { matched, facets };
   }
-  function postedAt(j) {
-    return Date.parse(text(j.fields.addedOnUTC) || text(j.fields.changedOnUTC) || "") || 0;
+  var sortKeys = /* @__PURE__ */ new WeakMap();
+  function sortKeyOf(j) {
+    let key = sortKeys.get(j);
+    if (!key) {
+      key = { posted: Date.parse(text(j.fields.addedOnUTC) || text(j.fields.changedOnUTC) || "") || 0, pay: annualPay(j.fields) };
+      sortKeys.set(j, key);
+    }
+    return key;
   }
   function sortJobs(jobs, sort) {
-    const newest = (a, b) => postedAt(b) - postedAt(a);
+    const newest = (a, b) => sortKeyOf(b).posted - sortKeyOf(a).posted;
     if (sort === "newest") return [...jobs].sort(newest);
     const dir = sort === "salary-high" ? -1 : 1;
     return [...jobs].sort((a, b) => {
-      const pa = annualPay(a.fields);
-      const pb = annualPay(b.fields);
+      const pa = sortKeyOf(a).pay;
+      const pb = sortKeyOf(b).pay;
       if (!pa !== !pb) return pa ? -1 : 1;
       return (pa - pb) * dir || newest(a, b);
     });
@@ -583,40 +600,46 @@ var __shazWidgetExport = (() => {
       where: whereFor(f, s.locationFormat),
       workType: s.showWorkType ? valueOf(job, "workType") : "",
       workModel: s.showWorkModel ? text(f.workModel) : "",
-      href: `${s.detailsPage}/${path}`
+      href: path ? `${s.detailsPage}/${path}` : ""
     };
   }
   function readAddress(search, hash, defaultSort, groups = GROUP_IDS) {
-    var _a, _b, _c, _d;
+    var _a, _b, _c;
     const params = new URLSearchParams(search);
     const selected = {};
     for (const id of groups) {
       const values = params.getAll(id).map((v) => v.trim()).filter(Boolean);
       if (values.length) selected[id] = [...new Set(values)];
     }
-    let keyword = (_a = params.get("keyword")) != null ? _a : "";
-    if (!keyword && hash.length > 1) {
-      try {
-        const parsed = JSON.parse(decodeURIComponent(hash.slice(1)));
-        if (parsed && typeof parsed.keyword === "string") keyword = parsed.keyword;
-      } catch (e) {
-      }
-    }
-    const sort = (_b = SORTS.find((x) => x === params.get("sort"))) != null ? _b : defaultSort;
-    const page = Math.max(1, parseInt((_c = params.get("page")) != null ? _c : "1", 10) || 1);
-    return { keyword: keyword.trim(), location: ((_d = params.get("location")) != null ? _d : "").trim(), selected, sort, page };
+    const keyword = params.get("keyword") || hashKeyword(hash);
+    const sort = (_a = SORTS.find((x) => x === params.get("sort"))) != null ? _a : defaultSort;
+    const page = Math.max(1, parseInt((_b = params.get("page")) != null ? _b : "1", 10) || 1);
+    return { keyword: keyword.trim(), location: ((_c = params.get("location")) != null ? _c : "").trim(), selected, sort, page };
   }
-  function writeAddress(search, state, defaultSort) {
+  function hashKeyword(hash) {
+    if (hash.length <= 1) return "";
+    try {
+      const parsed = JSON.parse(decodeURIComponent(hash.slice(1)));
+      return parsed && typeof parsed.keyword === "string" ? parsed.keyword : "";
+    } catch (e) {
+      return "";
+    }
+  }
+  function writeAddress(search, state, defaultSort, groups = GROUP_IDS) {
     var _a;
     const params = new URLSearchParams(search);
-    for (const k of ["keyword", "location", "sort", "page", ...GROUP_IDS]) params.delete(k);
+    for (const k of ["keyword", "location", "sort", "page", ...groups]) params.delete(k);
     if (state.keyword) params.set("keyword", state.keyword);
     if (state.location) params.set("location", state.location);
-    for (const id of GROUP_IDS) for (const v of (_a = state.selected[id]) != null ? _a : []) params.append(id, v);
+    for (const id of groups) for (const v of (_a = state.selected[id]) != null ? _a : []) params.append(id, v);
     if (state.sort !== defaultSort) params.set("sort", state.sort);
     if (state.page > 1) params.set("page", String(state.page));
     const out = params.toString();
     return out ? `?${out}` : "";
+  }
+  function keepHash(hash, keyword) {
+    const legacy = hashKeyword(hash).trim();
+    return legacy && legacy !== keyword ? "" : hash;
   }
   function activeFilterCount(state) {
     return GROUP_IDS.reduce((n, id) => {
@@ -702,7 +725,7 @@ var __shazWidgetExport = (() => {
         lockScroll();
         inerted = inertOutside(side, backdrop);
         stack.push(token);
-        document.addEventListener("keydown", onKey, true);
+        document.addEventListener("keydown", onKey);
         if (typeof MutationObserver === "function") {
           watcher = new MutationObserver(() => void gone());
           watcher.observe(document.body, { childList: true, subtree: true });
@@ -725,7 +748,7 @@ var __shazWidgetExport = (() => {
         if (at >= 0) stack.splice(at, 1);
         watcher == null ? void 0 : watcher.disconnect();
         watcher = null;
-        document.removeEventListener("keydown", onKey, true);
+        document.removeEventListener("keydown", onKey);
         if (returnFocus && opener.isConnected) opener.focus();
       },
       isOpen: () => open,
@@ -743,7 +766,7 @@ var __shazWidgetExport = (() => {
   var FILTER = '<svg aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 4h12M4.5 8h7M7 12h2"></path></svg>';
   function shellHtml(id, s, state) {
     const search = s.showSearch ? `<form class="shm-jb-search" role="search"${s.searchOverlap ? ` style="margin-top:-${s.searchOverlap}px"` : ""}>` + (s.searchPrompt ? `<p class="shm-jb-prompt">${esc(s.searchPrompt)}</p>` : "") + `<div class="shm-jb-fields"><input class="shm-jb-input" type="search" name="keyword" autocomplete="off" placeholder="${esc(s.keywordPlaceholder)}" aria-label="${esc(s.keywordPlaceholder)}" value="${esc(state.keyword)}">` + (s.showLocationSearch ? `<input class="shm-jb-input" type="search" name="location" autocomplete="off" placeholder="${esc(s.locationPlaceholder)}" aria-label="${esc(s.locationPlaceholder)}" value="${esc(state.location)}">` : "") + `<button class="shm-jb-search-btn" type="submit" aria-label="${esc(s.searchButtonLabel)}">${SEARCH}</button></div></form>` : "";
-    const side = s.showFilters ? `<button type="button" class="shm-jb-btn shm-jb-btn-primary shm-jb-open" aria-expanded="false" aria-controls="${id}-side">${FILTER}<span class="shm-jb-open-text">${esc(s.filtersButtonText)}</span><span class="shm-jb-open-count"></span></button><div class="shm-jb-backdrop" hidden></div><aside class="shm-jb-side" id="${id}-side" aria-labelledby="${id}-side-title"><div class="shm-jb-side-head"><h2 class="shm-jb-side-title" id="${id}-side-title">${esc(s.filtersTitle)}</h2><button type="button" class="shm-jb-close" aria-label="${esc(s.closeText)}">${CLOSE}</button></div><div class="shm-jb-facets"></div><div class="shm-jb-side-foot"><button type="button" class="shm-jb-btn shm-jb-btn-secondary shm-jb-clear">${esc(s.clearText)}</button><button type="button" class="shm-jb-btn shm-jb-btn-primary shm-jb-apply"></button></div></aside>` : "";
+    const side = s.showFilters ? `<button type="button" class="shm-jb-btn shm-jb-btn-primary shm-jb-open" aria-expanded="false" aria-controls="${id}-side">${FILTER}<span class="shm-jb-open-text">${esc(s.filtersButtonText)}</span><span class="shm-jb-open-count"></span></button><div class="shm-jb-backdrop" hidden></div><aside class="shm-jb-side" id="${id}-side" aria-labelledby="${id}-side-title"><div class="shm-jb-side-head"><h2 class="shm-jb-side-title" id="${id}-side-title">${esc(s.filtersTitle)}</h2><button type="button" class="shm-jb-close" aria-label="${esc(s.closeText)}">${CLOSE}</button></div><p class="shm-jb-sr shm-jb-side-status" role="status" aria-live="polite"></p><div class="shm-jb-facets"></div><div class="shm-jb-side-foot"><button type="button" class="shm-jb-btn shm-jb-btn-secondary shm-jb-clear">${esc(s.clearText)}</button><button type="button" class="shm-jb-btn shm-jb-btn-primary shm-jb-apply"></button></div></aside>` : "";
     const sort = s.showSort ? `<label class="shm-jb-sort"><span class="shm-jb-sort-label">${esc(s.sortLabel)}</span><select class="shm-jb-sort-select" name="sort">` + SORTS.map((k) => `<option value="${k}"${k === state.sort ? " selected" : ""}>${esc(s.sortNames[k])}</option>`).join("") + "</select></label>" : "";
     return search + `<div class="shm-jb-layout${s.showFilters ? "" : " is-wide"}">` + side + `<div class="shm-jb-results"><div class="shm-jb-head"><p class="shm-jb-count" role="status" aria-live="polite" tabindex="-1"></p>${sort}</div><div class="shm-jb-note" hidden></div><ul class="shm-jb-grid" role="list" aria-busy="true"></ul><div class="shm-jb-empty" hidden></div><nav class="shm-jb-pager" aria-label="${esc(s.pagerLabel)}" hidden></nav></div></div>`;
   }
@@ -769,7 +792,7 @@ var __shazWidgetExport = (() => {
       c.workType && `<span class="shm-jb-card-type">${esc(c.workType)}</span>`,
       c.workModel && `<span class="shm-jb-card-model">${esc(c.workModel)}</span>`
     ].filter(Boolean).join("");
-    return `<li class="shm-jb-item"><a class="shm-jb-card" href="${esc(c.href)}">` + (c.label ? `<span class="shm-jb-card-label">${esc(c.label)}</span>` : "") + `<${tag} class="shm-jb-card-title">${esc(c.title)}</${tag}>` + (meta ? `<span class="shm-jb-card-meta">${meta}</span>` : "") + `<span class="shm-jb-card-arrow" aria-hidden="true">${ARROW}</span></a></li>`;
+    return `<li class="shm-jb-item">${c.href ? `<a class="shm-jb-card" href="${esc(c.href)}">` : '<div class="shm-jb-card">'}` + (c.label ? `<span class="shm-jb-card-label">${esc(c.label)}</span>` : "") + `<${tag} class="shm-jb-card-title">${esc(c.title)}</${tag}>` + (meta ? `<span class="shm-jb-card-meta">${meta}</span>` : "") + `<span class="shm-jb-card-arrow" aria-hidden="true">${ARROW}</span>${c.href ? "</a>" : "</div>"}</li>`;
   }
   function pagerHtml(current, total, shown, all, s) {
     if (s.paging === "loadmore") {
@@ -796,14 +819,23 @@ var __shazWidgetExport = (() => {
   var teardowns = /* @__PURE__ */ new WeakMap();
   var reads = /* @__PURE__ */ new WeakMap();
   var uid = 0;
+  var addressOwner = null;
+  var claimAddress = (stage) => {
+    if (addressOwner && addressOwner !== stage && addressOwner.isConnected) return false;
+    addressOwner = stage;
+    return true;
+  };
+  var releaseAddress = (stage) => {
+    if (addressOwner === stage) addressOwner = null;
+  };
   function release(element) {
     var _a;
     (_a = teardowns.get(element)) == null ? void 0 : _a();
     teardowns.delete(element);
   }
   var shownGroups = (s) => s.showFilters ? s.groups.map((g) => g.id) : [];
-  function freshState(s, inEditor) {
-    if (s.syncAddress && !inEditor) return readAddress(window.location.search, window.location.hash, s.defaultSort, shownGroups(s));
+  function freshState(s, ownsAddress) {
+    if (ownsAddress) return readAddress(window.location.search, window.location.hash, s.defaultSort, shownGroups(s));
     return { keyword: "", location: "", selected: {}, sort: s.defaultSort, page: 1 };
   }
   function openGroups(s) {
@@ -820,7 +852,8 @@ var __shazWidgetExport = (() => {
   var q = (root, sel) => root.querySelector(sel);
   function mountBoard(stage, { jobs, source, retry }, s, inEditor, id) {
     var _a;
-    let state = freshState(s, inEditor);
+    const ownsAddress = s.syncAddress && !inEditor && claimAddress(stage);
+    let state = freshState(s, ownsAddress);
     const view = { open: openGroups(s), expanded: /* @__PURE__ */ new Set() };
     stage.innerHTML = shellHtml(id, s, state);
     const grid = q(stage, ".shm-jb-grid");
@@ -834,12 +867,14 @@ var __shazWidgetExport = (() => {
     const backdrop = q(stage, ".shm-jb-backdrop");
     const apply = q(stage, ".shm-jb-apply");
     const note = q(stage, ".shm-jb-note");
+    const sideStatus = q(stage, ".shm-jb-side-status");
     const drawer = side && opener && backdrop ? createDrawer(side, opener, backdrop, () => teardown()) : null;
     if (inEditor) {
       note.hidden = false;
       note.textContent = sourceNote(source, jobs.length, s);
     }
     let facets = [];
+    let matchedTotal = 0;
     const renderFacets = () => {
       if (!facetsBox) return;
       facetsBox.innerHTML = facetsHtml(id, facets, s, view);
@@ -849,6 +884,7 @@ var __shazWidgetExport = (() => {
       facets = result.facets;
       const matched = sortJobs(result.matched, state.sort);
       const pages = pageCount(matched.length, s.pageSize);
+      matchedTotal = matched.length;
       state = { ...state, page: Math.min(state.page, pages) };
       const shown = visibleJobs(matched, state, s);
       grid.innerHTML = shown.map((j) => cardHtml(toCard(j, s), s)).join("");
@@ -862,6 +898,7 @@ var __shazWidgetExport = (() => {
       pager.innerHTML = pagerMarkup;
       pager.hidden = !pagerMarkup;
       if (apply) apply.textContent = fill(s.applyText, matched.length);
+      if (sideStatus) sideStatus.textContent = (drawer == null ? void 0 : drawer.isOpen()) ? countText(matched.length, s) : "";
       const n = activeFilterCount(state);
       const badge = opener && q(opener, ".shm-jb-open-count");
       if (badge) badge.textContent = n ? `(${n})` : "";
@@ -869,10 +906,10 @@ var __shazWidgetExport = (() => {
     };
     const commit = (mode) => {
       render();
-      if (!s.syncAddress || inEditor) return;
-      const { pathname, search } = window.location;
-      const url = `${pathname}${writeAddress(search, state, s.defaultSort)}`;
-      if (url === `${pathname}${search}`) return;
+      if (!ownsAddress) return;
+      const { pathname, search, hash } = window.location;
+      const url = `${pathname}${writeAddress(search, state, s.defaultSort, shownGroups(s))}${keepHash(hash, state.keyword)}`;
+      if (url === `${pathname}${search}${hash}`) return;
       if (mode === "push") window.history.pushState({ shmJobBoard: true }, "", url);
       else window.history.replaceState(window.history.state, "", url);
     };
@@ -890,10 +927,10 @@ var __shazWidgetExport = (() => {
       const reduce = typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       (_a2 = results.scrollIntoView) == null ? void 0 : _a2.call(results, { block: "start", behavior: reduce ? "auto" : "smooth" });
     };
-    const focusIn = (sel, match) => {
+    const focusIn = (sel, match, preventScroll = false) => {
       var _a2;
       const list = [...stage.querySelectorAll(sel)];
-      (_a2 = match ? list.find(match) : list[0]) == null ? void 0 : _a2.focus();
+      (_a2 = match ? list.find(match) : list[0]) == null ? void 0 : _a2.focus({ preventScroll });
     };
     const onSubmit = (e) => {
       e.preventDefault();
@@ -952,7 +989,7 @@ var __shazWidgetExport = (() => {
         state = { ...state, page };
         commit("push");
         toResults();
-        focusIn(".shm-jb-page.is-current");
+        focusIn(".shm-jb-page.is-current", void 0, true);
       } else if (el.matches(".shm-jb-loadmore")) {
         const before = grid.children.length;
         state = { ...state, page: state.page + 1 };
@@ -960,8 +997,10 @@ var __shazWidgetExport = (() => {
         (_d = (_c = grid.children[before]) == null ? void 0 : _c.querySelector("a")) == null ? void 0 : _d.focus();
       } else if (el.matches(".shm-jb-open")) {
         drawer == null ? void 0 : drawer.open();
+        if (sideStatus) sideStatus.textContent = countText(matchedTotal, s);
       } else if (el.matches(".shm-jb-close, .shm-jb-apply, .shm-jb-backdrop")) {
         drawer == null ? void 0 : drawer.close(true);
+        if (sideStatus) sideStatus.textContent = "";
         if (el.matches(".shm-jb-apply")) toResults();
       }
     };
@@ -970,18 +1009,20 @@ var __shazWidgetExport = (() => {
         teardown();
         return;
       }
-      state = freshState(s, inEditor);
+      state = freshState(s, ownsAddress);
       syncInputs();
       commit("replace");
     };
     const wide = typeof window.matchMedia === "function" ? window.matchMedia("(min-width: 1024px)") : null;
     const onWide = () => {
-      if (wide == null ? void 0 : wide.matches) drawer == null ? void 0 : drawer.close(false);
+      if (!(wide == null ? void 0 : wide.matches)) return;
+      drawer == null ? void 0 : drawer.close(false);
+      if (sideStatus) sideStatus.textContent = "";
     };
     stage.addEventListener("submit", onSubmit);
     stage.addEventListener("change", onChange);
     stage.addEventListener("click", onClick);
-    if (s.syncAddress && !inEditor) window.addEventListener("popstate", onPop);
+    if (ownsAddress) window.addEventListener("popstate", onPop);
     (_a = wide == null ? void 0 : wide.addEventListener) == null ? void 0 : _a.call(wide, "change", onWide);
     render();
     function teardown() {
@@ -991,6 +1032,7 @@ var __shazWidgetExport = (() => {
       stage.removeEventListener("change", onChange);
       stage.removeEventListener("click", onClick);
       window.removeEventListener("popstate", onPop);
+      releaseAddress(stage);
       (_a2 = wide == null ? void 0 : wide.removeEventListener) == null ? void 0 : _a2.call(wide, "change", onWide);
     }
     return teardown;

@@ -8,7 +8,7 @@
 // where the per-job record carries only ids. With no bound jobID it matches the page address
 // to the job's own address, so the widget still works on a page where nothing was bound.
 
-import { payLine, salaryRange } from '../../core/salary';
+import { payLineDefaultAud, salaryRange } from '../../core/salary';
 
 export type JobRow = Record<string, unknown>;
 
@@ -68,7 +68,7 @@ export { salaryRange };
 
 /** The formatted range with the recruiter's wording ("+ super") after it; see core/salary. */
 export function salaryLine(job: JobRow): string {
-  return payLine(job);
+  return payLineDefaultAud(job);
 }
 
 export function locationLine(job: JobRow): string {

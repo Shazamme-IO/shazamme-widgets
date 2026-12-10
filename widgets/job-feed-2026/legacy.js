@@ -59,7 +59,7 @@ function UX() {
         const on = (v) => v !== false && v !== 'false' && v !== 0 && v !== '0';
         const text = (v) => (typeof v === 'string' || typeof v === 'number' ? String(v).trim() : '');
         // Amount plus the recruiter's wording ("$150,000 – $170,000 + super"): core/salary, shared with Job Board and Jobs by Industry.
-        const pay = shmCore.payLine(j);
+        const pay = shmCore.payLineDefaultAud(j);
         const showCountry = data.config.chipShowCountry === true || data.config.chipShowCountry === 'true';
         const where = [text(j.city), text(j.state), showCountry ? text(j.country) : ''].filter(Boolean).join(', ');
         const type = on(data.config.chipShowWorkType) ? text(j.workType) : '';

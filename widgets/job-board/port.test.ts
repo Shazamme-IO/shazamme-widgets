@@ -376,7 +376,8 @@ describe('job-board review fixes', () => {
     expect(el.querySelector('.shm-jb-open-count')!.textContent).toBe('(1)');
     tickBox(checkbox(el, 'workType', 'Contract'));
     expect(titles(el)).toHaveLength(5);
-    expect(window.location.search).toBe('');
+    // The groups this board does not show are not its to remove from the address.
+    expect(window.location.search).toBe('?city=Perth&workModel=Remote');
   });
 
   it('#7 ignores every address filter when the filters are turned off', async () => {
@@ -587,6 +588,80 @@ describe('job-board review 3 fixes', () => {
     expect(document.body.style.overflow).toBe('');
     expect(document.querySelectorAll('[inert]')).toHaveLength(0);
     expect(removed).toHaveBeenCalledWith('popstate', expect.any(Function));
+  });
+});
+
+describe('job-board review 4 fixes', () => {
+  beforeEach(() => { document.body.innerHTML = ''; document.body.style.overflow = ''; });
+  afterEach(() => vi.restoreAllMocks());
+
+  it('#1 only the first board on a page owns the address', async () => {
+    const a = await mount({ pageSize: '2' }, { id: 'a' });
+    const b = await mount({ pageSize: '2' }, { id: 'b', keep: true, url: window.location.pathname });
+    tickBox(checkbox(b, 'profession', 'IT'));
+    expect(window.location.search).toBe('');
+    expect(titles(b)).toHaveLength(2);
+    tickBox(checkbox(a, 'profession', 'Mining'));
+    expect(window.location.search).toBe('?profession=Mining');
+    expect(titles(b)).toHaveLength(2);
+  });
+
+  it('#4 keeps the hash and the filters of hidden groups when the address is written', async () => {
+    const el = await mount({ filterGroups: 'profession' }, { url: '/jobs?city=Perth#section' });
+    tickBox(checkbox(el, 'profession', 'Finance'));
+    expect(window.location.search).toBe('?city=Perth&profession=Finance');
+    expect(window.location.hash).toBe('#section');
+  });
+
+  it('#5 clearing the keyword also clears the legacy Job Search hash keyword', async () => {
+    const hash = encodeURIComponent(JSON.stringify({ keyword: 'Cloud' }));
+    const el = await mount({}, { url: `/jobs#${hash}` });
+    expect(titles(el)).toEqual(['Cloud Engineer']);
+    submit(el, '');
+    expect(window.location.hash).toBe('');
+    expect(titles(el)).toHaveLength(5);
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    expect(titles(el)).toHaveLength(5);
+  });
+
+  it('#6 a job with no page address shows without a link', async () => {
+    const el = await mount({}, { shazamme: feedWith([{ url: '', data: row(1, { jobName: 'Unlinked' }) }, { url: 'ok', data: row(2, { jobName: 'Linked' }) }]) });
+    const cards = [...el.querySelectorAll('.shm-jb-card')];
+    expect(cards.map((c) => c.tagName)).toEqual(expect.arrayContaining(['A', 'DIV']));
+    expect(el.querySelectorAll('a.shm-jb-card')).toHaveLength(1);
+    expect(el.querySelector('div.shm-jb-card .shm-jb-card-title')!.textContent).toBe('Unlinked');
+  });
+
+  it('#7 the page buttons move focus without scrolling', async () => {
+    const el = await mount({ pageSize: '2' });
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+    el.querySelector<HTMLButtonElement>('.shm-jb-next')!.click();
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+  });
+
+  it('#8 Esc already used by a control inside the sheet does not close it', async () => {
+    const el = await mount({});
+    el.querySelector<HTMLButtonElement>('.shm-jb-open')!.click();
+    const side = el.querySelector<HTMLElement>('.shm-jb-side')!;
+    const inner = el.querySelector<HTMLInputElement>('.shm-jb-check')!;
+    inner.addEventListener('keydown', (e) => e.preventDefault());
+    inner.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    expect(side.classList.contains('is-open')).toBe(true);
+    press('Escape');
+    expect(side.classList.contains('is-open')).toBe(false);
+  });
+
+  it('#9 the open sheet announces the count in its own live region', async () => {
+    const el = await mount({});
+    const live = el.querySelector('.shm-jb-side .shm-jb-side-status')!;
+    expect(live.getAttribute('role')).toBe('status');
+    expect(live.textContent).toBe('');
+    el.querySelector<HTMLButtonElement>('.shm-jb-open')!.click();
+    expect(live.textContent).toBe('5 jobs');
+    tickBox(checkbox(el, 'profession', 'Finance'));
+    expect(live.textContent).toBe('2 jobs');
+    el.querySelector<HTMLButtonElement>('.shm-jb-close')!.click();
+    expect(live.textContent).toBe('');
   });
 });
 

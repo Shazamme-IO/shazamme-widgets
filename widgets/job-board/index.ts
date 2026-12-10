@@ -5,7 +5,7 @@
 
 import type { DudaData } from '../../core/config';
 import { loadJobsFrom, type JobSource, type ReadSignal, type SiteJob } from '../../core/site-jobs';
-import { activeFilterCount, fold, pageCount, readAddress, searchBoard, sortJobs, toCard, visibleJobs, writeAddress, type Facet, type State } from './board';
+import { activeFilterCount, fold, pageCount, keepHash, readAddress, searchBoard, sortJobs, toCard, visibleJobs, writeAddress, type Facet, type State } from './board';
 import { createDrawer } from './drawer';
 import { cardHtml, countText, emptyHtml, errorHtml, facetsHtml, pagerHtml, shellHtml, type FacetView } from './render';
 import { fill, readSettings, SORTS, type GroupId, type Settings } from './settings';
@@ -22,6 +22,21 @@ const teardowns = new WeakMap<HTMLElement, () => void>();
 /** The read each element is waiting on, so a newer run can stop the older one. */
 const reads = new WeakMap<HTMLElement, ReadSignal>();
 let uid = 0;
+/**
+ * The board that keeps its search in the page address. Two boards writing the same keys would overwrite each other,
+ * so the first board on a page owns the address and a later one keeps its search to itself.
+ */
+let addressOwner: HTMLElement | null = null;
+
+const claimAddress = (stage: HTMLElement): boolean => {
+  if (addressOwner && addressOwner !== stage && addressOwner.isConnected) return false;
+  addressOwner = stage;
+  return true;
+};
+
+const releaseAddress = (stage: HTMLElement): void => {
+  if (addressOwner === stage) addressOwner = null;
+};
 
 function release(element: HTMLElement): void {
   teardowns.get(element)?.();
@@ -31,8 +46,8 @@ function release(element: HTMLElement): void {
 /** The groups a visitor can see and untick; only these are read from the address. */
 const shownGroups = (s: Settings): GroupId[] => (s.showFilters ? s.groups.map((g) => g.id) : []);
 
-function freshState(s: Settings, inEditor: boolean): State {
-  if (s.syncAddress && !inEditor) return readAddress(window.location.search, window.location.hash, s.defaultSort, shownGroups(s));
+function freshState(s: Settings, ownsAddress: boolean): State {
+  if (ownsAddress) return readAddress(window.location.search, window.location.hash, s.defaultSort, shownGroups(s));
   return { keyword: '', location: '', selected: {}, sort: s.defaultSort, page: 1 };
 }
 
@@ -62,7 +77,8 @@ interface Mount {
 type HistoryMode = 'push' | 'replace';
 
 function mountBoard(stage: HTMLElement, { jobs, source, retry }: Mount, s: Settings, inEditor: boolean, id: string): () => void {
-  let state = freshState(s, inEditor);
+  const ownsAddress = s.syncAddress && !inEditor && claimAddress(stage);
+  let state = freshState(s, ownsAddress);
   const view: FacetView = { open: openGroups(s), expanded: new Set() };
   stage.innerHTML = shellHtml(id, s, state);
 
@@ -77,6 +93,7 @@ function mountBoard(stage: HTMLElement, { jobs, source, retry }: Mount, s: Setti
   const backdrop = q<HTMLElement>(stage, '.shm-jb-backdrop');
   const apply = q<HTMLButtonElement>(stage, '.shm-jb-apply');
   const note = q<HTMLElement>(stage, '.shm-jb-note')!;
+  const sideStatus = q<HTMLElement>(stage, '.shm-jb-side-status');
   // The sheet notices when Duda removes the widget while it is open, and the board then stops listening.
   const drawer = side && opener && backdrop ? createDrawer(side, opener, backdrop, () => teardown()) : null;
 
@@ -86,6 +103,7 @@ function mountBoard(stage: HTMLElement, { jobs, source, retry }: Mount, s: Setti
   }
 
   let facets: Facet[] = [];
+  let matchedTotal = 0;
 
   const renderFacets = (): void => {
     if (!facetsBox) return;
@@ -97,6 +115,7 @@ function mountBoard(stage: HTMLElement, { jobs, source, retry }: Mount, s: Setti
     facets = result.facets;
     const matched = sortJobs(result.matched, state.sort);
     const pages = pageCount(matched.length, s.pageSize);
+    matchedTotal = matched.length;
     state = { ...state, page: Math.min(state.page, pages) };
     const shown = visibleJobs(matched, state, s);
     grid.innerHTML = shown.map((j) => cardHtml(toCard(j, s), s)).join('');
@@ -110,6 +129,8 @@ function mountBoard(stage: HTMLElement, { jobs, source, retry }: Mount, s: Setti
     pager.innerHTML = pagerMarkup;
     pager.hidden = !pagerMarkup;
     if (apply) apply.textContent = fill(s.applyText, matched.length);
+    // The count above is inert while the sheet is open, so the sheet announces it itself (and only then).
+    if (sideStatus) sideStatus.textContent = drawer?.isOpen() ? countText(matched.length, s) : '';
     const n = activeFilterCount(state);
     const badge = opener && q<HTMLElement>(opener, '.shm-jb-open-count');
     if (badge) badge.textContent = n ? `(${n})` : '';
@@ -119,10 +140,10 @@ function mountBoard(stage: HTMLElement, { jobs, source, retry }: Mount, s: Setti
   /** Render, then write the state (its page already clamped by render) to the address. An unchanged address is left alone. */
   const commit = (mode: HistoryMode): void => {
     render();
-    if (!s.syncAddress || inEditor) return;
-    const { pathname, search } = window.location;
-    const url = `${pathname}${writeAddress(search, state, s.defaultSort)}`;
-    if (url === `${pathname}${search}`) return;
+    if (!ownsAddress) return;
+    const { pathname, search, hash } = window.location;
+    const url = `${pathname}${writeAddress(search, state, s.defaultSort, shownGroups(s))}${keepHash(hash, state.keyword)}`;
+    if (url === `${pathname}${search}${hash}`) return;
     if (mode === 'push') window.history.pushState({ shmJobBoard: true }, '', url);
     else window.history.replaceState(window.history.state, '', url);
   };
@@ -142,9 +163,9 @@ function mountBoard(stage: HTMLElement, { jobs, source, retry }: Mount, s: Setti
     results.scrollIntoView?.({ block: 'start', behavior: reduce ? 'auto' : 'smooth' });
   };
 
-  const focusIn = (sel: string, match?: (el: HTMLElement) => boolean): void => {
+  const focusIn = (sel: string, match?: (el: HTMLElement) => boolean, preventScroll = false): void => {
     const list = [...stage.querySelectorAll<HTMLElement>(sel)];
-    (match ? list.find(match) : list[0])?.focus();
+    (match ? list.find(match) : list[0])?.focus({ preventScroll });
   };
 
   const onSubmit = (e: Event): void => {
@@ -202,7 +223,7 @@ function mountBoard(stage: HTMLElement, { jobs, source, retry }: Mount, s: Setti
       state = { ...state, page };
       commit('push');
       toResults();
-      focusIn('.shm-jb-page.is-current');
+      focusIn('.shm-jb-page.is-current', undefined, true);
     } else if (el.matches('.shm-jb-loadmore')) {
       const before = grid.children.length;
       state = { ...state, page: state.page + 1 };
@@ -210,8 +231,10 @@ function mountBoard(stage: HTMLElement, { jobs, source, retry }: Mount, s: Setti
       (grid.children[before]?.querySelector('a') as HTMLElement | null)?.focus();
     } else if (el.matches('.shm-jb-open')) {
       drawer?.open();
+      if (sideStatus) sideStatus.textContent = countText(matchedTotal, s);
     } else if (el.matches('.shm-jb-close, .shm-jb-apply, .shm-jb-backdrop')) {
       drawer?.close(true);
+      if (sideStatus) sideStatus.textContent = '';
       if (el.matches('.shm-jb-apply')) toResults();
     }
   };
@@ -222,7 +245,7 @@ function mountBoard(stage: HTMLElement, { jobs, source, retry }: Mount, s: Setti
       teardown();
       return;
     }
-    state = freshState(s, inEditor);
+    state = freshState(s, ownsAddress);
     syncInputs();
     // A page past the end (jobs closed since the entry was made) shows the last page, and the address says so.
     commit('replace');
@@ -230,13 +253,15 @@ function mountBoard(stage: HTMLElement, { jobs, source, retry }: Mount, s: Setti
 
   const wide = typeof window.matchMedia === 'function' ? window.matchMedia('(min-width: 1024px)') : null;
   const onWide = (): void => {
-    if (wide?.matches) drawer?.close(false);
+    if (!wide?.matches) return;
+    drawer?.close(false);
+    if (sideStatus) sideStatus.textContent = '';
   };
 
   stage.addEventListener('submit', onSubmit);
   stage.addEventListener('change', onChange);
   stage.addEventListener('click', onClick);
-  if (s.syncAddress && !inEditor) window.addEventListener('popstate', onPop);
+  if (ownsAddress) window.addEventListener('popstate', onPop);
   wide?.addEventListener?.('change', onWide);
   render();
 
@@ -246,6 +271,7 @@ function mountBoard(stage: HTMLElement, { jobs, source, retry }: Mount, s: Setti
     stage.removeEventListener('change', onChange);
     stage.removeEventListener('click', onClick);
     window.removeEventListener('popstate', onPop);
+    releaseAddress(stage);
     wide?.removeEventListener?.('change', onWide);
   }
   return teardown;

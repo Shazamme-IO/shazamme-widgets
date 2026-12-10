@@ -1,5 +1,5 @@
 /* shazamme-widgets — shazamme-widgets v0.1.0
- * Build 16fd5491157c. Registers window.ShazammeWidget["<name>"].
+ * Build 74115776b441. Registers window.ShazammeWidget["<name>"].
  */
 
 var __shazWidgetExport = (() => {
@@ -91,6 +91,10 @@ var __shazWidgetExport = (() => {
     const given = str(f2.currencySymbol);
     return THREE_LETTERS.test(given) ? given.toUpperCase() : "";
   }
+  function hasCurrency(row) {
+    if (!row || typeof row !== "object") return false;
+    return !!(codeFor(row) || str(row.currencySymbol));
+  }
   function symbolFor(f2) {
     const code = codeFor(f2);
     if (SYMBOLS[code]) return SYMBOLS[code];
@@ -129,6 +133,10 @@ var __shazWidgetExport = (() => {
       return unit ? `${range} ${unit}` : range;
     }
     return `${range} ${wording}`;
+  }
+  function payLineDefaultAud(row) {
+    if (!row || typeof row !== "object") return "";
+    return payLine(hasCurrency(row) ? row : { ...row, currencyCode: "AUD" });
   }
 
   // dist/.gen/job-feed-2026.index.js
@@ -171,7 +179,7 @@ var __shazWidgetExport = (() => {
         const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
         const on = (v) => v !== false && v !== "false" && v !== 0 && v !== "0";
         const text = (v) => typeof v === "string" || typeof v === "number" ? String(v).trim() : "";
-        const pay = payLine(j);
+        const pay = payLineDefaultAud(j);
         const showCountry = data.config.chipShowCountry === true || data.config.chipShowCountry === "true";
         const where = [text(j.city), text(j.state), showCountry ? text(j.country) : ""].filter(Boolean).join(", ");
         const type = on(data.config.chipShowWorkType) ? text(j.workType) : "";

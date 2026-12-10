@@ -4,7 +4,7 @@ Build the Content Editor for this widget. Create one tab called "Jobs and search
 
 - Jobs collection | key: jobsCollection | type: text | default: Jobs | help: The site collection the jobs are read from. Leave it as Jobs on a Shazamme site. Clear it to read the job feed directly.
 - Job page | key: detailsPage | type: text | default: /job-details | help: The page every job card opens. The job is added to the end of this address.
-- Keep the search in the page address | key: syncAddress | type: toggle | default: true | help: Lets visitors share a search and use the Back button. Turn off if two job boards share one page.
+- Keep the search in the page address | key: syncAddress | type: toggle | default: true | help: Lets visitors share a search and use the Back button. With two job boards on one page only the first keeps its search in the address; the other keeps its search to itself.
 
 **Search panel**
 

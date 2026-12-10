@@ -1,5 +1,5 @@
 /* shazamme-widgets — shazamme-widgets v0.1.0
- * Build 78fab8f61a2e. Registers window.ShazammeWidget["<name>"].
+ * Build 5731d36eae74. Registers window.ShazammeWidget["<name>"].
  */
 "use strict";
 var __shazWidgetExport = (() => {
@@ -54,6 +54,10 @@ var __shazWidgetExport = (() => {
     const given = str(f.currencySymbol);
     return THREE_LETTERS.test(given) ? given.toUpperCase() : "";
   }
+  function hasCurrency(row) {
+    if (!row || typeof row !== "object") return false;
+    return !!(codeFor(row) || str(row.currencySymbol));
+  }
   function symbolFor(f) {
     const code = codeFor(f);
     if (SYMBOLS[code]) return SYMBOLS[code];
@@ -93,6 +97,10 @@ var __shazWidgetExport = (() => {
     }
     return `${range} ${wording}`;
   }
+  function payLineDefaultAud(row) {
+    if (!row || typeof row !== "object") return "";
+    return payLine(hasCurrency(row) ? row : { ...row, currencyCode: "AUD" });
+  }
 
   // widgets/_job-page/job.ts
   var JOBS_COLLECTION = "Jobs";
@@ -130,7 +138,7 @@ var __shazWidgetExport = (() => {
     return text(v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   }
   function salaryLine(job) {
-    return payLine(job);
+    return payLineDefaultAud(job);
   }
   function locationLine(job) {
     return [text(job.city), text(job.state), text(job.country)].filter(Boolean).join(", ");

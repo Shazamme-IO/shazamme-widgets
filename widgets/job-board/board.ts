@@ -169,27 +169,30 @@ export function searchBoard(jobs: readonly SiteJob[], state: State, groups: Sett
   return { matched, facets };
 }
 
-export function filterJobs(jobs: readonly SiteJob[], state: State, except?: GroupId): SiteJob[] {
-  const selected = except ? { ...state.selected, [except]: [] } : state.selected;
-  return searchBoard(jobs, { ...state, selected }, []).matched;
+interface SortKey {
+  posted: number;
+  pay: number;
 }
 
-/** Each shown group with every value the site's jobs carry, most jobs first then A to Z, so the list does not jump as filters change. */
-export function buildFacets(jobs: readonly SiteJob[], state: State, groups: Settings['groups']): Facet[] {
-  return searchBoard(jobs, state, groups).facets;
-}
+/** Posted time and yearly pay of each job, worked out once however many times the board sorts. */
+const sortKeys = new WeakMap<SiteJob, SortKey>();
 
-function postedAt(j: SiteJob): number {
-  return Date.parse(text(j.fields.addedOnUTC) || text(j.fields.changedOnUTC) || '') || 0;
+function sortKeyOf(j: SiteJob): SortKey {
+  let key = sortKeys.get(j);
+  if (!key) {
+    key = { posted: Date.parse(text(j.fields.addedOnUTC) || text(j.fields.changedOnUTC) || '') || 0, pay: annualPay(j.fields) };
+    sortKeys.set(j, key);
+  }
+  return key;
 }
 
 export function sortJobs(jobs: readonly SiteJob[], sort: Sort): SiteJob[] {
-  const newest = (a: SiteJob, b: SiteJob): number => postedAt(b) - postedAt(a);
+  const newest = (a: SiteJob, b: SiteJob): number => sortKeyOf(b).posted - sortKeyOf(a).posted;
   if (sort === 'newest') return [...jobs].sort(newest);
   const dir = sort === 'salary-high' ? -1 : 1;
   return [...jobs].sort((a, b) => {
-    const pa = annualPay(a.fields);
-    const pb = annualPay(b.fields);
+    const pa = sortKeyOf(a).pay;
+    const pb = sortKeyOf(b).pay;
     if (!pa !== !pb) return pa ? -1 : 1;
     return (pa - pb) * dir || newest(a, b);
   });
@@ -250,7 +253,7 @@ export function toCard(job: SiteJob, s: Settings): Card {
     where: whereFor(f, s.locationFormat),
     workType: s.showWorkType ? valueOf(job, 'workType') : '',
     workModel: s.showWorkModel ? text(f.workModel) : '',
-    href: `${s.detailsPage}/${path}`,
+    href: path ? `${s.detailsPage}/${path}` : '',
   };
 }
 
@@ -265,31 +268,43 @@ export function readAddress(search: string, hash: string, defaultSort: Sort, gro
     const values = params.getAll(id).map((v) => v.trim()).filter(Boolean);
     if (values.length) selected[id] = [...new Set(values)];
   }
-  let keyword = params.get('keyword') ?? '';
-  if (!keyword && hash.length > 1) {
-    try {
-      const parsed = JSON.parse(decodeURIComponent(hash.slice(1))) as { keyword?: unknown };
-      if (parsed && typeof parsed.keyword === 'string') keyword = parsed.keyword;
-    } catch {
-      // Not a Job Search hash.
-    }
-  }
+  const keyword = params.get('keyword') || hashKeyword(hash);
   const sort = SORTS.find((x) => x === params.get('sort')) ?? defaultSort;
   const page = Math.max(1, parseInt(params.get('page') ?? '1', 10) || 1);
   return { keyword: keyword.trim(), location: (params.get('location') ?? '').trim(), selected, sort, page };
 }
 
-/** The current query string with this board's keys replaced by the state; other keys (preview flags) are kept. */
-export function writeAddress(search: string, state: State, defaultSort: Sort): string {
+/** The keyword the legacy Job Search widget leaves in the address hash (#{"keyword":"..."}), or ''. */
+export function hashKeyword(hash: string): string {
+  if (hash.length <= 1) return '';
+  try {
+    const parsed = JSON.parse(decodeURIComponent(hash.slice(1))) as { keyword?: unknown };
+    return parsed && typeof parsed.keyword === 'string' ? parsed.keyword : '';
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * The current query string with this board's keys replaced by the state; other keys (preview flags, and the groups
+ * this board does not show) are kept. `groups` is the groups the board owns.
+ */
+export function writeAddress(search: string, state: State, defaultSort: Sort, groups: readonly GroupId[] = GROUP_IDS): string {
   const params = new URLSearchParams(search);
-  for (const k of ['keyword', 'location', 'sort', 'page', ...GROUP_IDS]) params.delete(k);
+  for (const k of ['keyword', 'location', 'sort', 'page', ...groups]) params.delete(k);
   if (state.keyword) params.set('keyword', state.keyword);
   if (state.location) params.set('location', state.location);
-  for (const id of GROUP_IDS) for (const v of state.selected[id] ?? []) params.append(id, v);
+  for (const id of groups) for (const v of state.selected[id] ?? []) params.append(id, v);
   if (state.sort !== defaultSort) params.set('sort', state.sort);
   if (state.page > 1) params.set('page', String(state.page));
   const out = params.toString();
   return out ? `?${out}` : '';
+}
+
+/** The hash to keep: a legacy Job Search keyword that is no longer the search is dropped, so it cannot return on reload. */
+export function keepHash(hash: string, keyword: string): string {
+  const legacy = hashKeyword(hash).trim();
+  return legacy && legacy !== keyword ? '' : hash;
 }
 
 export function activeFilterCount(state: State): number {

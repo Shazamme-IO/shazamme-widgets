@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import type { SiteJob } from '../../core/site-jobs';
-import { activeFilterCount, buildFacets, filterJobs, pageList, readAddress, searchBoard, sortJobs, toCard, valueOf, visibleJobs, writeAddress, type State } from './board';
-import { GROUP_IDS, type GroupId } from './settings';
+import { activeFilterCount, hashKeyword, keepHash, pageList, readAddress, searchBoard, sortJobs, toCard, valueOf, visibleJobs, writeAddress, type Facet, type State } from './board';
+import { GROUP_IDS, type GroupId, type Settings } from './settings';
 import { parseGroups, readSettings } from './settings';
 
 const job = (n: number, f: Record<string, unknown>): SiteJob => ({ pageItemUrl: `role-${n}`, fields: { jobName: `Job ${n}`, addedOnUTC: `2026-11-${String(10 + n).padStart(2, '0')}T00:00:00`, ...f } });
@@ -17,6 +17,10 @@ const JOBS: SiteJob[] = [
 const base = (over: Partial<State> = {}): State => ({ keyword: '', location: '', selected: {}, sort: 'newest', page: 1, ...over });
 const names = (list: SiteJob[]) => list.map((j) => j.fields.jobName);
 const s = readSettings({});
+
+const filterJobs = (jobs: readonly SiteJob[], state: State, except?: GroupId): SiteJob[] =>
+  searchBoard(jobs, except ? { ...state, selected: { ...state.selected, [except]: [] } } : state, []).matched;
+const buildFacets = (jobs: readonly SiteJob[], state: State, groups: Settings['groups']): Facet[] => searchBoard(jobs, state, groups).facets;
 
 describe('filterJobs', () => {
   it('matches every keyword word across title, profession and summary, ignoring case', () => {
@@ -112,6 +116,36 @@ describe('page address', () => {
   it('round-trips a value that contains a bar or an ampersand', () => {
     const url = writeAddress('', base({ selected: { profession: ['Sales | Marketing', 'Accounting & Finance'] } }), 'newest');
     expect(readAddress(url, '', 'newest').selected).toEqual({ profession: ['Sales | Marketing', 'Accounting & Finance'] });
+  });
+
+  it('keeps the filters of groups it does not own when writing the address', () => {
+    const url = writeAddress('?city=Sydney&profession=Old', base({ selected: { profession: ['Finance'] } }), 'newest', ['profession']);
+    expect(url).toBe('?city=Sydney&profession=Finance');
+    expect(writeAddress('?city=Sydney', base(), 'newest', ['profession'])).toBe('?city=Sydney');
+  });
+
+  it('reads the legacy Job Search hash keyword and drops the hash once the keyword is no longer that search', () => {
+    const hash = `#${encodeURIComponent(JSON.stringify({ keyword: 'driver' }))}`;
+    expect(hashKeyword(hash)).toBe('driver');
+    expect(hashKeyword('#top')).toBe('');
+    expect(keepHash(hash, 'driver')).toBe(hash);
+    expect(keepHash(hash, '')).toBe('');
+    expect(keepHash(hash, 'nurse')).toBe('');
+    expect(keepHash('#top', '')).toBe('#top');
+  });
+
+  it('gives a job with no page address no link', () => {
+    const none: SiteJob = { pageItemUrl: '', fields: { jobName: 'Unlinked' } };
+    expect(toCard(none, s).href).toBe('');
+    expect(toCard({ ...none, pageItemUrl: '/./../' }, s).href).toBe('');
+    expect(toCard(job(1, {}), s).href).toBe('/job-details/role-1');
+  });
+
+  it('sorts by the same keys on every call and leaves the input alone', () => {
+    const first = names(sortJobs(JOBS, 'salary-high'));
+    expect(names(sortJobs(JOBS, 'salary-high'))).toEqual(first);
+    expect(names(sortJobs(JOBS, 'newest'))[0]).toBe('Job 5');
+    expect(names(JOBS)[0]).toBe('Job 1');
   });
 
   it('writes only what differs from the defaults and keeps other parameters', () => {

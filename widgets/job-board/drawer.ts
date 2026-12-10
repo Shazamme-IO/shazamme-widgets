@@ -102,7 +102,7 @@ export function createDrawer(side: HTMLElement, opener: HTMLButtonElement, backd
       lockScroll();
       inerted = inertOutside(side, backdrop);
       stack.push(token);
-      document.addEventListener('keydown', onKey, true);
+      document.addEventListener('keydown', onKey);
       if (typeof MutationObserver === 'function') {
         watcher = new MutationObserver(() => void gone());
         watcher.observe(document.body, { childList: true, subtree: true });
@@ -125,7 +125,7 @@ export function createDrawer(side: HTMLElement, opener: HTMLButtonElement, backd
       if (at >= 0) stack.splice(at, 1);
       watcher?.disconnect();
       watcher = null;
-      document.removeEventListener('keydown', onKey, true);
+      document.removeEventListener('keydown', onKey);
       if (returnFocus && opener.isConnected) opener.focus();
     },
     isOpen: () => open,

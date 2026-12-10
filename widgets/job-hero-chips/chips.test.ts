@@ -101,6 +101,11 @@ describe('job-hero-chips', () => {
     expect(one({ salaryFrom: '150000', salaryTo: '170000', currencyCode: 'AUD', salaryText: 'Competitive' })).toBe('Competitive');
   });
 
+  it('salary reads a row with no currency as AUD, as the Job Board card does', () => {
+    const one = (job: Record<string, unknown>) => buildChips(job, { chip1: 'salary', chip2: 'none', chip3: 'none', chip4: 'none' })[0].value;
+    expect(one({ salaryFrom: '150000', salaryTo: '170000', salaryText: '+ super' })).toBe('$150,000 – $170,000 + super');
+  });
+
   it('buildChips defaults match the prompt', () => {
     expect(buildChips({ city: 'X', workType: 'W', workModel: 'M', salaryText: 'S' }, {}).map((c) => c.kind)).toEqual(['location', 'workType', 'workModel', 'salary']);
   });
