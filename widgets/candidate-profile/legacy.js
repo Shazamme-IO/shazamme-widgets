@@ -833,6 +833,10 @@ let answerWordBreak = (v, maxLength = 1500) => {
     return broken;
 }
 
+function matchesNavigation(navigation) {
+    return (i, el) => $(el).attr('data-navigation') === navigation;
+}
+
 ux.el.find('[data-rel=navigation]').on('click', function() {
     let button = $(this);
 
@@ -843,7 +847,7 @@ ux.el.find('[data-rel=navigation]').on('click', function() {
     button.addClass('active');
 
     ux.el.find('[data-rel=section]').hide();
-    ux.el.find(`[data-rel=section][data-navigation=${button.attr('data-navigation')}]`)
+    ux.el.find('[data-rel=section]').filter(matchesNavigation(button.attr('data-navigation')))
         .show()
         .find('[data-rel=navigation-section]')
         .first()
@@ -867,7 +871,7 @@ ux.el.find('[data-rel=navigation-section]').on('click', function() {
     button.addClass('active');
 
     section.find('[data-rel=sub-section]').hide();
-    section.find(`[data-rel=sub-section][data-navigation=${button.attr('data-navigation')}]`).show();
+    section.find('[data-rel=sub-section]').filter(matchesNavigation(button.attr('data-navigation'))).show();
 
     ux.el.find('[data-rel=menu]').hide();
 });
@@ -1468,7 +1472,7 @@ const showFiles = (w, u) => {
                     button.addClass('active');
 
                     section.find('[data-rel=sub-section]').hide();
-                    section.find(`[data-rel=sub-section][data-navigation=${button.attr('data-navigation')}]`).show();
+                    section.find('[data-rel=sub-section]').filter(matchesNavigation(button.attr('data-navigation'))).show();
 
                     ux.el.find('[data-rel=menu]').hide();
                 });
@@ -1580,7 +1584,7 @@ const enableFileOptions = (w) => {
                 button.addClass('active');
 
                 section.find('[data-rel=sub-section]').hide();
-                section.find(`[data-rel=sub-section][data-navigation=${button.attr('data-navigation')}]`).show();
+                section.find('[data-rel=sub-section]').filter(matchesNavigation(button.attr('data-navigation'))).show();
 
                 ux.el.find('[data-rel=menu]').hide();
             });
@@ -1629,12 +1633,12 @@ const enableFileOptions = (w) => {
 
                             button.attr(a, function(_, v) {
                                 if (v) {
-                                    ux.el.find(`[data-rel=sub-section][data-navigation=${button.attr('data-navigation')}] [data-rel=button-file]`).removeAttr(a);
+                                    ux.el.find('[data-rel=sub-section]').filter(matchesNavigation(button.attr('data-navigation'))).find('[data-rel=button-file]').removeAttr(a);
 
                                     return null;
                                 } else {
                                     ux.el.find('[data-rel=navigation-section], [data-rel=sub-section] [data-rel=button-file]').removeAttr(a);
-                                    ux.el.find(`[data-rel=sub-section][data-navigation=${button.attr('data-navigation')}] [data-rel=button-file]`).attr(a, '1');
+                                    ux.el.find('[data-rel=sub-section]').filter(matchesNavigation(button.attr('data-navigation'))).find('[data-rel=button-file]').attr(a, '1');
 
                                     return 1;
                                 }

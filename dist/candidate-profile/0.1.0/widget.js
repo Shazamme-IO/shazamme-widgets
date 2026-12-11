@@ -1,5 +1,5 @@
 /* shazamme-widgets — shazamme-widgets v0.1.0
- * Build d95332299e1e. Registers window.ShazammeWidget["<name>"].
+ * Build 28bb565f25f8. Registers window.ShazammeWidget["<name>"].
  */
 
 var __shazWidgetExport = (() => {
@@ -696,12 +696,15 @@ var __shazWidgetExport = (() => {
       });
       return broken;
     };
+    function matchesNavigation(navigation) {
+      return (i2, el2) => $(el2).attr("data-navigation") === navigation;
+    }
     ux.el.find("[data-rel=navigation]").on("click", function() {
       let button = $(this);
       ux.el.find("[data-rel=navigation]").removeClass("active");
       button.addClass("active");
       ux.el.find("[data-rel=section]").hide();
-      ux.el.find(`[data-rel=section][data-navigation=${button.attr("data-navigation")}]`).show().find("[data-rel=navigation-section]").first().click();
+      ux.el.find("[data-rel=section]").filter(matchesNavigation(button.attr("data-navigation"))).show().find("[data-rel=navigation-section]").first().click();
       ux.el.find("[data-rel=menu]").hide();
       if (data.device === "mobile") {
         window.location = `#${button.attr("data-navigation")}`;
@@ -713,7 +716,7 @@ var __shazWidgetExport = (() => {
       section.find("[data-rel=navigation-section]").removeClass("active");
       button.addClass("active");
       section.find("[data-rel=sub-section]").hide();
-      section.find(`[data-rel=sub-section][data-navigation=${button.attr("data-navigation")}]`).show();
+      section.find("[data-rel=sub-section]").filter(matchesNavigation(button.attr("data-navigation"))).show();
       ux.el.find("[data-rel=menu]").hide();
     });
     if (!data.inEditor) {
@@ -1125,7 +1128,7 @@ var __shazWidgetExport = (() => {
               section.find("[data-rel=navigation-section]").removeClass("active");
               button.addClass("active");
               section.find("[data-rel=sub-section]").hide();
-              section.find(`[data-rel=sub-section][data-navigation=${button.attr("data-navigation")}]`).show();
+              section.find("[data-rel=sub-section]").filter(matchesNavigation(button.attr("data-navigation"))).show();
               ux.el.find("[data-rel=menu]").hide();
             });
             ux.el.find("[data-rel=collection-file-type] [data-rel=navigation]").first().trigger("click");
@@ -1204,7 +1207,7 @@ var __shazWidgetExport = (() => {
             section.find("[data-rel=navigation-section]").removeClass("active");
             button.addClass("active");
             section.find("[data-rel=sub-section]").hide();
-            section.find(`[data-rel=sub-section][data-navigation=${button.attr("data-navigation")}]`).show();
+            section.find("[data-rel=sub-section]").filter(matchesNavigation(button.attr("data-navigation"))).show();
             ux.el.find("[data-rel=menu]").hide();
           });
           ux.el.find("[data-rel=action-menu]").off("click").on("click", function() {
@@ -1238,11 +1241,11 @@ var __shazWidgetExport = (() => {
                 let a = `data-file-type-${opt.attr("data-rel")}`;
                 button.attr(a, function(_2, v) {
                   if (v) {
-                    ux.el.find(`[data-rel=sub-section][data-navigation=${button.attr("data-navigation")}] [data-rel=button-file]`).removeAttr(a);
+                    ux.el.find("[data-rel=sub-section]").filter(matchesNavigation(button.attr("data-navigation"))).find("[data-rel=button-file]").removeAttr(a);
                     return null;
                   } else {
                     ux.el.find("[data-rel=navigation-section], [data-rel=sub-section] [data-rel=button-file]").removeAttr(a);
-                    ux.el.find(`[data-rel=sub-section][data-navigation=${button.attr("data-navigation")}] [data-rel=button-file]`).attr(a, "1");
+                    ux.el.find("[data-rel=sub-section]").filter(matchesNavigation(button.attr("data-navigation"))).find("[data-rel=button-file]").attr(a, "1");
                     return 1;
                   }
                 });
