@@ -1,5 +1,5 @@
 /* shazamme-widgets — shazamme-widgets v0.1.0
- * Build 7d078a352a72. Registers window.ShazammeWidget["<name>"].
+ * Build d95332299e1e. Registers window.ShazammeWidget["<name>"].
  */
 
 var __shazWidgetExport = (() => {
@@ -614,7 +614,7 @@ var __shazWidgetExport = (() => {
     let enableExports = (jobApplicationID) => {
       jobApplicationID.forEach((id) => {
         shApi.getScreeningAnswers(id).then((answers) => {
-          if (!itemsOf(answers) || itemsOf(answers).length == 0) {
+          if (itemsOf(answers).length == 0) {
             return;
           }
           let templateID = (itemsOf(answers).find((x) => x.screeningTemplateID) || {}).screeningTemplateID;
@@ -1027,6 +1027,7 @@ var __shazWidgetExport = (() => {
                 let i2 = fileRecordOf(r);
                 if (!i2) {
                   console.error("Add Candidate File returned no file record", r);
+                  site == null ? void 0 : site.toast(data.config.messageUploadFailed || `Upload failed (${f2.name})`);
                   return;
                 }
                 shazamme.site().then((s) => {
@@ -1035,6 +1036,7 @@ var __shazWidgetExport = (() => {
                   const keys = [...new Set([i2.candidateFileTypeID, i2.siteCandidateFileTypeID, f2.type].filter(Boolean))];
                   ux.el.find(keys.map((k) => `[data-rel=collection-file][data-collection-file=${k}]`).join(",")).first().append(ux.candidateFileEl({
                     ...i2,
+                    candidateFileName: i2.candidateFileName || f2.name,
                     fileUri: `${s.documentUri}/${typeID}/${i2.candidateFileID}`,
                     type: ((_a4 = fTypes.find((x) => x.siteCandidateFileTypeID === typeID)) == null ? void 0 : _a4.candidateFileType) || ""
                   })).next("[data-rel=message-empty]").addClass("hidden");

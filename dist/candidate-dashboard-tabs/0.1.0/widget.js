@@ -1,5 +1,5 @@
 /* shazamme-widgets — shazamme-widgets v0.1.0
- * Build 8e84db9f25b5. Registers window.ShazammeWidget["<name>"].
+ * Build e9cfccb4ff2c. Registers window.ShazammeWidget["<name>"].
  */
 
 var __shazWidgetExport = (() => {
@@ -603,13 +603,14 @@ var __shazWidgetExport = (() => {
               if (!cFile) {
                 console.error("Add Candidate File returned no file record", r);
                 ux.showLoading(false);
+                alert(data.config.messageUploadFailed || `Upload failed (${file.name})`);
                 return;
               }
               ux.el.find("[data-rel=section-candidate-files]").append(ux.candidateFileEl({
                 data: {
                   candidateFileID: cFile.candidateFileID,
                   fileUri: `${DocumentsUrl}/${type}/${cFile.candidateFileID}`,
-                  candidateFileName: cFile.candidateFileName,
+                  candidateFileName: cFile.candidateFileName || file.name,
                   type: dialog.find("[data-rel=candidate-file-type] option:selected").text()
                 }
               }));
@@ -794,7 +795,7 @@ var __shazWidgetExport = (() => {
     let enableExports = (jobApplicationID) => {
       jobApplicationID.forEach((id) => {
         shApi.getScreeningAnswers(id).then((answers) => {
-          if (!itemsOf(answers) || itemsOf(answers).length == 0) {
+          if (itemsOf(answers).length == 0) {
             return;
           }
           let templateID = (itemsOf(answers).find((x) => x.screeningTemplateID) || {}).screeningTemplateID;

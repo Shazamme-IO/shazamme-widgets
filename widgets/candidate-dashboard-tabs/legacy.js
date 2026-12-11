@@ -728,6 +728,7 @@ ux.el.find("[data-rel=modal-new-file]")
                         if (!cFile) {
                             console.error('Add Candidate File returned no file record', r);
                             ux.showLoading(false);
+                            alert(data.config.messageUploadFailed || `Upload failed (${file.name})`);
 
                             return;
                         }
@@ -738,7 +739,7 @@ ux.el.find("[data-rel=modal-new-file]")
                                 data: {
                                     candidateFileID: cFile.candidateFileID,
                                     fileUri: `${DocumentsUrl}/${type}/${cFile.candidateFileID}`,
-                                    candidateFileName: cFile.candidateFileName,
+                                    candidateFileName: cFile.candidateFileName || file.name,
                                     type: dialog.find('[data-rel=candidate-file-type] option:selected').text(),
                                 }
                             }));
@@ -972,7 +973,7 @@ let answerValue = (question, answer) => {
 let enableExports = (jobApplicationID) => {
     jobApplicationID.forEach( id => {
         shApi.getScreeningAnswers(id).then ( answers => {
-            if (!itemsOf(answers) || itemsOf(answers).length == 0) {
+            if (itemsOf(answers).length == 0) {
                 return;
             }
 

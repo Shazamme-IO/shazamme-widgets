@@ -288,6 +288,18 @@ describe('quick-nav port', () => {
       error.mockRestore();
     });
 
+    it('logs and keeps the signed-in links when the SDK throws while signing out', async () => {
+      const { win, $ } = await mount(SIGNED_IN);
+      const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+      win.__signOut = vi.fn(() => { throw new Error('sdk not ready'); });
+
+      $('#widget .uqlSignOut')[0].click();
+
+      await vi.waitFor(() => expect(error).toHaveBeenCalled());
+      expect($('.uqlControlLinks').hasClass('uqlHideLink')).toBe(false);
+      error.mockRestore();
+    });
+
     it('opens the account dropdown of the copy that was tapped, not the others', async () => {
       const { win, $ } = await mount(SIGNED_IN);
       const copy = addMenuCopy(win);

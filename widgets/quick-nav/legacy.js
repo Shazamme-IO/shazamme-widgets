@@ -39,7 +39,7 @@ const bindNavClicks = () => {
         if (!target || !current?.w) return;
 
         if (target.closest('.uqlSignOut')) {
-            Promise.resolve(shazamme.firebase().signOut())
+            new Promise(resolve => resolve(shazamme.firebase().signOut()))
                 .then(() => showSignedOut($(NAV)))
                 .catch(err => console.error('quick-nav sign out failed', err));
 
@@ -58,7 +58,6 @@ const bindNavClicks = () => {
 
         if (target.closest('.uqlLoginBtn') && shazamme.bag('login-dialog-ready')) {
             e.preventDefault();
-            e.stopPropagation();
             current.w.pub('login-dialog-show', { title: current.loginDialogTitle });
         }
     }, true);

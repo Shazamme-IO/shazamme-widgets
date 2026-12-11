@@ -1,5 +1,5 @@
 /* shazamme-widgets — shazamme-widgets v0.1.0
- * Build 1a775f55127d. Registers window.ShazammeWidget["<name>"].
+ * Build a3888de12202. Registers window.ShazammeWidget["<name>"].
  */
 
 var __shazWidgetExport = (() => {
@@ -98,7 +98,7 @@ var __shazWidgetExport = (() => {
         const current = window.__uqlQuickNav;
         if (!target || !(current == null ? void 0 : current.w)) return;
         if (target.closest(".uqlSignOut")) {
-          Promise.resolve(shazamme.firebase().signOut()).then(() => showSignedOut($(NAV))).catch((err) => console.error("quick-nav sign out failed", err));
+          new Promise((resolve) => resolve(shazamme.firebase().signOut())).then(() => showSignedOut($(NAV))).catch((err) => console.error("quick-nav sign out failed", err));
           return;
         }
         const profile = target.closest(".uqlProfileContainer");
@@ -109,7 +109,6 @@ var __shazWidgetExport = (() => {
         }
         if (target.closest(".uqlLoginBtn") && shazamme.bag("login-dialog-ready")) {
           e.preventDefault();
-          e.stopPropagation();
           current.w.pub("login-dialog-show", { title: current.loginDialogTitle });
         }
       }, true);

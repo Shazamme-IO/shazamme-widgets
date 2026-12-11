@@ -89,9 +89,12 @@ describe('candidate-dashboard-tabs uploads', () => {
 
   it('adds nothing, stops the spinner and logs when the upload fails', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const alertSpy = vi.fn();
+    (window as unknown as Win).alert = alertSpy;
     const { $ } = await save({ status: false, response: 'Upload failed' });
 
     await vi.waitFor(() => expect(error).toHaveBeenCalled());
+    expect(alertSpy).toHaveBeenCalledWith('Upload failed (letter.pdf)');
     expect($('[data-rel=item-candidate-file]')).toHaveLength(0);
     expect($('[data-rel=modal-loading]').css('display')).toBe('none');
     error.mockRestore();

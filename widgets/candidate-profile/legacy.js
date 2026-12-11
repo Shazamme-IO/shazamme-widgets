@@ -709,7 +709,7 @@ let answerValue = (question, answer) => {
 let enableExports = (jobApplicationID) => {
     jobApplicationID.forEach( id => {
         shApi.getScreeningAnswers(id).then ( answers => {
-            if (!itemsOf(answers) || itemsOf(answers).length == 0) {
+            if (itemsOf(answers).length == 0) {
                 return;
             }
 
@@ -1320,6 +1320,7 @@ const showFiles = (w, u) => {
 
                         if (!i) {
                             console.error('Add Candidate File returned no file record', r);
+                            site?.toast(data.config.messageUploadFailed || `Upload failed (${f.name})`);
 
                             return;
                         }
@@ -1333,6 +1334,7 @@ const showFiles = (w, u) => {
                                 .first()
                                 .append(ux.candidateFileEl({
                                     ...i,
+                                    candidateFileName: i.candidateFileName || f.name,
                                     fileUri: `${s.documentUri}/${typeID}/${i.candidateFileID}`,
                                     type: fTypes.find( x => x.siteCandidateFileTypeID === typeID )?.candidateFileType || '',
                                 }))
