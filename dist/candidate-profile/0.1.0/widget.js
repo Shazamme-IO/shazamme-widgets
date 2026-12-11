@@ -1,5 +1,5 @@
 /* shazamme-widgets — shazamme-widgets v0.1.0
- * Build e6e31e3848b3. Registers window.ShazammeWidget["<name>"].
+ * Build bbb672a4fb58. Registers window.ShazammeWidget["<name>"].
  */
 
 var __shazWidgetExport = (() => {
@@ -969,7 +969,7 @@ var __shazWidgetExport = (() => {
             ux.el.find("[data-rel=collection-alert]").empty().append(itemsOf(alerts).map((i2) => ux.alertEl(i2)));
             ux.el.find("[data-rel=item-job-alert]").on("click", "[data-rel=button-delete]", function() {
               let item = $(this).parents("[data-rel=item-job-alert]");
-              let alert2 = itemsOf(alerts).find((i2) => i2.candidateSearchID = item.attr("data-id"));
+              let alert2 = itemsOf(alerts).find((i2) => i2.candidateSearchID == item.attr("data-id"));
               shApi.deleteJobAlert(item.attr("data-id")).then((r) => {
                 if (r.status) {
                   item.remove();
@@ -984,7 +984,7 @@ var __shazWidgetExport = (() => {
             });
             ux.el.find("[data-rel=item-job-alert]").on("change", "input[type=checkbox]", function() {
               let item = $(this).parents("[data-rel=item-job-alert]");
-              let alert2 = itemsOf(alerts).find((i2) => i2.candidateSearchID = item.attr("data-id"));
+              let alert2 = itemsOf(alerts).find((i2) => i2.candidateSearchID == item.attr("data-id"));
               alert2.isNeedAlert = $(this).is(":checked");
               shApi.updateAlert(alert2).then();
             });
@@ -1027,17 +1027,22 @@ var __shazWidgetExport = (() => {
                   "siteCandidateFileTypeID": f2.type
                 })
               ).then((r) => {
+                if (!(r == null ? void 0 : r.status)) {
+                  console.error("Add Candidate File failed", r);
+                  site == null ? void 0 : site.toast(data.config.messageUploadFailed || `Upload failed (${f2.name})`);
+                  return;
+                }
                 let i2 = fileRecordOf(r);
                 if (!i2) {
-                  console.error("Add Candidate File returned no file record", r);
-                  site == null ? void 0 : site.toast(data.config.messageUploadFailed || `Upload failed (${f2.name})`);
+                  console.warn("Add Candidate File saved without a file record", r);
+                  site == null ? void 0 : site.toast(`${data.config.messageUploaded || "File saved"} (${f2.name})`);
                   return;
                 }
                 shazamme.site().then((s) => {
                   var _a4;
                   const typeID = i2.siteCandidateFileTypeID || f2.type;
                   const keys = [...new Set([i2.candidateFileTypeID, i2.siteCandidateFileTypeID, f2.type].filter(Boolean))];
-                  ux.el.find(keys.map((k) => `[data-rel=collection-file][data-collection-file=${k}]`).join(",")).first().append(ux.candidateFileEl({
+                  ux.el.find(keys.map((k) => `[data-rel=collection-file][data-collection-file=${k}]`).join(",")).append(ux.candidateFileEl({
                     ...i2,
                     candidateFileName: i2.candidateFileName || f2.name,
                     fileUri: `${s.documentUri}/${typeID}/${i2.candidateFileID}`,
@@ -1061,6 +1066,9 @@ var __shazWidgetExport = (() => {
                   });
                 });
                 site == null ? void 0 : site.toast(`${data.config.messageUploaded || "File saved"} (${f2.name})`);
+              }).catch((err) => {
+                console.error("Add Candidate File failed", err);
+                site == null ? void 0 : site.toast(data.config.messageUploadFailed || `Upload failed (${f2.name})`);
               });
             };
             let fTypes = itemsOf(t).map((i2) => {
