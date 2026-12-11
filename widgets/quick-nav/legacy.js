@@ -16,6 +16,54 @@ const Path = {
     register: linkHref(data.config.registerURL) || '/register',
 }
 
+const NAV = '.uqlMainContainer';
+
+const showSignedOut = ($root) => {
+    $root.find('.uqlItem,.uqlDivider').removeClass('uqlHideLink');
+    $root.find('.uqlControlLinks').addClass('uqlHideLink');
+    $root.find('.uqlLoggedInItemsContainer').addClass('uqlHideLink');
+};
+
+// Duda renders the header again inside the hamburger menu, and can re-clone it, so a handler bound to
+// one element never reaches those copies. These listen once per page on the document (capture phase, so
+// a menu that stops propagation cannot swallow them) and read the latest instance from window.
+const bindNavClicks = () => {
+    if (window.__uqlQuickNav?.bound) return;
+
+    window.__uqlQuickNav = { ...window.__uqlQuickNav, bound: true };
+
+    document.addEventListener('click', (e) => {
+        const target = e.target instanceof Element ? e.target : e.target?.parentElement;
+        const current = window.__uqlQuickNav;
+
+        if (!target || !current?.w) return;
+
+        if (target.closest('.uqlSignOut')) {
+            Promise.resolve(shazamme.firebase().signOut())
+                .then(() => showSignedOut($(NAV)))
+                .catch(err => console.error('quick-nav sign out failed', err));
+
+            return;
+        }
+
+        const profile = target.closest('.uqlProfileContainer');
+
+        if (profile) {
+            const copy = $(profile).closest(NAV);
+
+            (copy.length ? copy : $(document)).find('.uqlLoggedInItemsContainer').toggleClass('uqlHideLink');
+
+            return;
+        }
+
+        if (target.closest('.uqlLoginBtn') && shazamme.bag('login-dialog-ready')) {
+            e.preventDefault();
+            e.stopPropagation();
+            current.w.pub('login-dialog-show', { title: current.loginDialogTitle });
+        }
+    }, true);
+};
+
 function UX() {
     this.el = $(element);
     this.uri = new URL(window.location.href);
@@ -79,9 +127,7 @@ let main = (w) => {
             } else {
                 shazamme.store(data.elementId, null);
 
-                ux.el.find('.uqlItem').removeClass('uqlHideLink');
-                ux.el.find('.uqlControlLinks').addClass('uqlHideLink');
-                ux.el.find('.uqlLoggedInItemsContainer').addClass('uqlHideLink');
+                showSignedOut(ux.el);
             }
         }
 
@@ -92,13 +138,8 @@ let main = (w) => {
         manage(u);
     });
 
-    ux.el.find('.uqlProfileContainer').on('click', function(){
-        $('.uqlLoggedInItemsContainer').toggleClass('uqlHideLink');
-    });
-
-    ux.el.find('.uqlSignOut').click(function(){
-         shazamme.firebase().signOut();
-    });
+    window.__uqlQuickNav = { ...window.__uqlQuickNav, w, loginDialogTitle: data.config.loginDialogTitle };
+    bindNavClicks();
 
     ux.el.find('.loggedInContainer')
         .on('mouseenter', function() {
@@ -138,19 +179,6 @@ let main = (w) => {
     // The widget HTML renders this href as link-object text (400) or empty (home page).
     ux.el.find('.uqlRegisterBtn').attr('href', Path.register);
 
-    if (shazamme.bag('login-dialog-ready')) {
-        ux.el.find('.uqlLoginBtn').on('click', function() {
-            w.pub('login-dialog-show', { title: data.config.loginDialogTitle });
-            return false;
-        });
-    }
-
-    w.sub('login-dialog-ready', () => {
-        ux.el.find('.uqlLoginBtn').on('click', function() {
-            w.pub('login-dialog-show', { title: data.config.loginDialogTitle });
-            return false;
-        });
-    });
 }
 
 try {
