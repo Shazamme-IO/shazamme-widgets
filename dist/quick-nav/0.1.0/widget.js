@@ -1,5 +1,5 @@
 /* shazamme-widgets — shazamme-widgets v0.1.0
- * Build a3888de12202. Registers window.ShazammeWidget["<name>"].
+ * Build 416dd99601e2. Registers window.ShazammeWidget["<name>"].
  */
 
 var __shazWidgetExport = (() => {
@@ -98,17 +98,18 @@ var __shazWidgetExport = (() => {
         const current = window.__uqlQuickNav;
         if (!target || !(current == null ? void 0 : current.w)) return;
         if (target.closest(".uqlSignOut")) {
-          new Promise((resolve) => resolve(shazamme.firebase().signOut())).then(() => showSignedOut($(NAV))).catch((err) => console.error("quick-nav sign out failed", err));
+          new Promise((resolve) => resolve(current.shazamme.firebase().signOut())).then(() => showSignedOut(current.$(NAV))).catch((err) => console.error("quick-nav sign out failed", err));
           return;
         }
         const profile = target.closest(".uqlProfileContainer");
         if (profile) {
-          const copy = $(profile).closest(NAV);
-          (copy.length ? copy : $(document)).find(".uqlLoggedInItemsContainer").toggleClass("uqlHideLink");
+          const copy = current.$(profile).closest(NAV);
+          (copy.length ? copy : current.$(document)).find(".uqlLoggedInItemsContainer").toggleClass("uqlHideLink");
           return;
         }
-        if (target.closest(".uqlLoginBtn") && shazamme.bag("login-dialog-ready")) {
+        if (target.closest(".uqlLoginBtn") && current.shazamme.bag("login-dialog-ready")) {
           e.preventDefault();
+          e.stopPropagation();
           current.w.pub("login-dialog-show", { title: current.loginDialogTitle });
         }
       }, true);
@@ -162,7 +163,7 @@ var __shazWidgetExport = (() => {
         });
         manage(u);
       });
-      window.__uqlQuickNav = { ...window.__uqlQuickNav, w, loginDialogTitle: data.config.loginDialogTitle };
+      window.__uqlQuickNav = { ...window.__uqlQuickNav, w, $, shazamme, loginDialogTitle: data.config.loginDialogTitle };
       bindNavClicks();
       ux.el.find(".loggedInContainer").on("mouseenter", function() {
         $(this).find(".uqlLoginBtn").addClass("uqlLoginBtnActive");

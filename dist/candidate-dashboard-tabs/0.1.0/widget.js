@@ -1,5 +1,5 @@
 /* shazamme-widgets — shazamme-widgets v0.1.0
- * Build e9cfccb4ff2c. Registers window.ShazammeWidget["<name>"].
+ * Build d32632027dfc. Registers window.ShazammeWidget["<name>"].
  */
 
 var __shazWidgetExport = (() => {
@@ -593,17 +593,31 @@ var __shazWidgetExport = (() => {
           field2.val("");
           return;
         }
+        const closeDialog = () => {
+          ux.showLoading(false);
+          field2.val("");
+          ux.el.find("[data-rel=modal-new-file] .text-file-name").text("");
+          dialog.fadeOut();
+        };
+        const failed = (err) => {
+          console.error("Add Candidate File failed", err);
+          ux.showLoading(false);
+          alert(data.config.messageUploadFailed || `Upload failed (${file.name})`);
+        };
         ux.showLoading();
         readFile(file).then((b) => {
           let type = dialog.find("[data-rel=candidate-file-type]").val();
           shazamme.user().then((u) => {
             var _a;
             shApi.addCandidateFile((_a = u == null ? void 0 : u.candidate) == null ? void 0 : _a.candidateID, file.name, btoa(b), type).then((r) => {
+              if (!(r == null ? void 0 : r.status)) {
+                failed(r);
+                return;
+              }
               let cFile = fileRecordOf(r);
               if (!cFile) {
-                console.error("Add Candidate File returned no file record", r);
-                ux.showLoading(false);
-                alert(data.config.messageUploadFailed || `Upload failed (${file.name})`);
+                console.warn("Add Candidate File saved without a file record", r);
+                closeDialog();
                 return;
               }
               ux.el.find("[data-rel=section-candidate-files]").append(ux.candidateFileEl({
@@ -622,13 +636,10 @@ var __shazWidgetExport = (() => {
                   }
                 });
               });
-              ux.showLoading(false);
-              field2.val("");
-              ux.el.find("[data-rel=modal-new-file] .text-file-name").text("");
-              dialog.fadeOut();
-            });
-          });
-        });
+              closeDialog();
+            }).catch(failed);
+          }).catch(failed);
+        }).catch(failed);
       } else {
         dialog.fadeOut();
       }
@@ -1004,7 +1015,7 @@ var __shazWidgetExport = (() => {
             ux.el.find("[data-rel=section-alerts]").empty().append(alertList);
             ux.el.find("[data-rel=item-job-alert]").on("click", "[data-rel=button-delete]", function() {
               let item = $(this).parents("[data-rel=item-job-alert]");
-              let alert2 = alerts.find((i) => i.candidateSearchID = item.attr("data-id"));
+              let alert2 = alerts.find((i) => i.candidateSearchID == item.attr("data-id"));
               shApi.deleteJobAlert(item.attr("data-id")).then((r) => {
                 if (r.status) {
                   item.remove();
@@ -1019,7 +1030,7 @@ var __shazWidgetExport = (() => {
             });
             ux.el.find("[data-rel=item-job-alert]").on("change", "input[type=checkbox]", function() {
               let item = $(this).parents("[data-rel=item-job-alert]");
-              let alert2 = alerts.find((i) => i.candidateSearchID = item.attr("data-id"));
+              let alert2 = alerts.find((i) => i.candidateSearchID == item.attr("data-id"));
               alert2.isNeedAlert = $(this).is(":checked");
               shApi.updateAlert(alert2).then();
             });

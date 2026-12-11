@@ -716,6 +716,21 @@ ux.el.find("[data-rel=modal-new-file]")
                 return;
             }
 
+            const closeDialog = () => {
+                ux.showLoading(false);
+
+                field.val('');
+                ux.el.find("[data-rel=modal-new-file] .text-file-name").text('');
+
+                dialog.fadeOut();
+            };
+
+            const failed = (err) => {
+                console.error('Add Candidate File failed', err);
+                ux.showLoading(false);
+                alert(data.config.messageUploadFailed || `Upload failed (${file.name})`);
+            };
+
             ux.showLoading();
 
             readFile(file).then( b => {
@@ -723,12 +738,18 @@ ux.el.find("[data-rel=modal-new-file]")
 
                 shazamme.user().then( u => {
                     shApi.addCandidateFile(u?.candidate?.candidateID, file.name, btoa(b), type).then( (r) => {
+                        if (!r?.status) {
+                            failed(r);
+
+                            return;
+                        }
+
                         let cFile = fileRecordOf(r);
 
+                        // Saved, but with no record to show: close rather than invite a duplicate upload.
                         if (!cFile) {
-                            console.error('Add Candidate File returned no file record', r);
-                            ux.showLoading(false);
-                            alert(data.config.messageUploadFailed || `Upload failed (${file.name})`);
+                            console.warn('Add Candidate File saved without a file record', r);
+                            closeDialog();
 
                             return;
                         }
@@ -759,15 +780,10 @@ ux.el.find("[data-rel=modal-new-file]")
                                         });
                                 });
 
-                            ux.showLoading(false);
-
-                            field.val('');
-                            ux.el.find("[data-rel=modal-new-file] .text-file-name").text('');
-
-                            dialog.fadeOut();
-                    });
-                });
-            });
+                            closeDialog();
+                    }).catch(failed);
+                }).catch(failed);
+            }).catch(failed);
         } else {
             dialog.fadeOut();
         }
@@ -1284,7 +1300,7 @@ let main = (w) => {
                     ux.el
                         .find('[data-rel=item-job-alert]').on('click', '[data-rel=button-delete]', function() {
                             let item = $(this).parents('[data-rel=item-job-alert]');
-                            let alert = alerts.find( i => i.candidateSearchID = item.attr('data-id') );
+                            let alert = alerts.find( i => i.candidateSearchID == item.attr('data-id') );
 
                             shApi
                                 .deleteJobAlert(item.attr('data-id'))
@@ -1307,7 +1323,7 @@ let main = (w) => {
                     ux.el
                         .find('[data-rel=item-job-alert]').on('change', 'input[type=checkbox]', function() {
                             let item = $(this).parents('[data-rel=item-job-alert]');
-                            let alert = alerts.find( i => i.candidateSearchID = item.attr('data-id') );
+                            let alert = alerts.find( i => i.candidateSearchID == item.attr('data-id') );
 
                             alert.isNeedAlert = $(this).is(':checked');
 

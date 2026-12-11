@@ -1241,7 +1241,7 @@ const showJobs = (cid) => {
                 ux.el
                     .find('[data-rel=item-job-alert]').on('click', '[data-rel=button-delete]', function() {
                         let item = $(this).parents('[data-rel=item-job-alert]');
-                        let alert = itemsOf(alerts).find( i => i.candidateSearchID = item.attr('data-id') );
+                        let alert = itemsOf(alerts).find( i => i.candidateSearchID == item.attr('data-id') );
 
                         shApi
                             .deleteJobAlert(item.attr('data-id'))
@@ -1267,7 +1267,7 @@ const showJobs = (cid) => {
                 ux.el
                     .find('[data-rel=item-job-alert]').on('change', 'input[type=checkbox]', function() {
                         let item = $(this).parents('[data-rel=item-job-alert]');
-                        let alert = itemsOf(alerts).find( i => i.candidateSearchID = item.attr('data-id') );
+                        let alert = itemsOf(alerts).find( i => i.candidateSearchID == item.attr('data-id') );
 
                         alert.isNeedAlert = $(this).is(':checked');
 
@@ -1320,11 +1320,19 @@ const showFiles = (w, u) => {
                             "siteCandidateFileTypeID": f.type,
                         })
                     ).then( r => {
+                        if (!r?.status) {
+                            console.error('Add Candidate File failed', r);
+                            site?.toast(data.config.messageUploadFailed || `Upload failed (${f.name})`);
+
+                            return;
+                        }
+
                         let i = fileRecordOf(r);
 
+                        // Saved, but with no record to show: confirm it rather than invite a duplicate upload.
                         if (!i) {
-                            console.error('Add Candidate File returned no file record', r);
-                            site?.toast(data.config.messageUploadFailed || `Upload failed (${f.name})`);
+                            console.warn('Add Candidate File saved without a file record', r);
+                            site?.toast(`${data.config.messageUploaded || 'File saved'} (${f.name})`);
 
                             return;
                         }
@@ -1335,7 +1343,6 @@ const showFiles = (w, u) => {
 
                             ux.el
                                 .find(keys.map( k => `[data-rel=collection-file][data-collection-file=${k}]`).join(','))
-                                .first()
                                 .append(ux.candidateFileEl({
                                     ...i,
                                     candidateFileName: i.candidateFileName || f.name,
@@ -1372,6 +1379,9 @@ const showFiles = (w, u) => {
                         });
 
                         site?.toast(`${data.config.messageUploaded || 'File saved'} (${f.name})`);
+                    }).catch( err => {
+                        console.error('Add Candidate File failed', err);
+                        site?.toast(data.config.messageUploadFailed || `Upload failed (${f.name})`);
                     });
                 }
 
