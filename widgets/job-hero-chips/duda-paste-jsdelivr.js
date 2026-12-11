@@ -1,5 +1,5 @@
-// LAST UPDATED: 2026-11-27 17:47 AEDT (v0.1.76)
-// Change: salary chip shows the amount before suffix wording ("$150,000 – $170,000 + super", was "+ super"); other wording shows as written.
+// LAST UPDATED: 2026-12-11 AEDT (v0.1.77)
+// Change: v0.1.77 carries the shared salary fix (a row with no currency reads as AUD) and the shared collection-read fix. Before: salary chip shows the amount before suffix wording ("$150,000 – $170,000 + super", was "+ super"); other wording shows as written.
 // ===========================================================================
 // PASTE THIS ENTIRE FILE into the Duda widget's JavaScript tab.
 //
@@ -15,7 +15,7 @@
 // ===========================================================================
 (function () {
   var NAME = "job-hero-chips";
-  var TAG = "v0.1.76";
+  var TAG = "v0.1.77";
   var BUNDLE = "https://cdn.jsdelivr.net/gh/Shazamme-IO/shazamme-widgets@" + TAG + "/dist/" + NAME + "/0.1.0/widget.min.js";
   var SDK = "https://sdk.shazamme.io/js/shazamme-1.0.3.min.js";
   window.__shazSDKPromise = window.__shazSDKPromise || new Promise(function (res, rej) {
