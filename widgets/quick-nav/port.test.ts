@@ -49,13 +49,15 @@ async function mount(user: unknown, config: Record<string, unknown> = { register
   });
 
   const w = { sub: vi.fn(), pub: vi.fn() };
+  win.__signOut = vi.fn(() => Promise.resolve());
+  win.__loginReady = false;
   win.shazamme = {
     ready: vi.fn(() => Promise.resolve()),
     register: vi.fn(() => w),
     user: () => Promise.resolve(user),
     store: vi.fn(),
-    bag: () => undefined,
-    firebase: () => ({ signOut: vi.fn() }),
+    bag: (key: string) => (key === 'login-dialog-ready' && win.__loginReady) || undefined,
+    firebase: () => ({ signOut: (...args: unknown[]) => win.__signOut(...args) }),
   };
 
   delete win.ShazammeWidget;
@@ -209,6 +211,136 @@ describe('quick-nav port', () => {
       const { $ } = await mount(null, { loginURL }, page);
 
       expect($('.uqlLoginBtn').attr('href')).toBe('/kept');
+    });
+  });
+
+  // Duda renders the header a second time inside the hamburger menu. Handlers bound to the
+  // original element never reach a copy, so the menu clicks go through the document.
+  describe('menu clicks on a copy of the header (mobile hamburger menu)', () => {
+    const SIGNED_IN = { isVerified: true, firstName: 'Ada', is: ['candidate'] };
+
+    // A copy made by cloning the markup carries no jQuery handlers, like Duda's menu copy.
+    function addMenuCopy(win: Win) {
+      const copy = win.document.getElementById('widget')!.cloneNode(true) as HTMLElement;
+      copy.id = 'menu-copy';
+      win.document.body.appendChild(copy);
+
+      return win.jQuery(copy);
+    }
+
+    it('signs out from the Signout link on a copy and shows the signed-out links on every copy', async () => {
+      const { win, $ } = await mount(SIGNED_IN);
+      const copy = addMenuCopy(win);
+
+      copy.find('.uqlSignOut')[0].click();
+
+      expect(win.__signOut).toHaveBeenCalledTimes(1);
+      await vi.waitFor(() => expect($('.uqlControlLinks').filter('.uqlHideLink')).toHaveLength(2));
+      expect($('.uqlLoginBtn').filter('.uqlHideLink')).toHaveLength(0);
+      expect($('.uqlLoggedInItemsContainer').filter('.uqlHideLink')).toHaveLength(2);
+    });
+
+    it('signs out once from the original header too', async () => {
+      const { win, $ } = await mount(SIGNED_IN);
+
+      $('#widget .uqlSignOut')[0].click();
+
+      expect(win.__signOut).toHaveBeenCalledTimes(1);
+    });
+
+    it('signs out once when the page holds several quick-nav instances', async () => {
+      const { win } = await mount(SIGNED_IN);
+      const copy = addMenuCopy(win);
+
+      win.ShazammeWidget['quick-nav']({
+        element: copy[0],
+        data: { config: {}, inEditor: false, siteId: 's1', page: 'home', elementId: 'qn2' },
+        $: win.jQuery,
+        shazamme: win.shazamme,
+      });
+      await vi.waitFor(() => expect(win.shazamme.register).toHaveBeenCalledTimes(2));
+      await new Promise((r) => setTimeout(r, 0));
+
+      copy.find('.uqlSignOut')[0].click();
+
+      expect(win.__signOut).toHaveBeenCalledTimes(1);
+    });
+
+    it('still signs out when the menu stops the click from bubbling', async () => {
+      const { win } = await mount(SIGNED_IN);
+      const copy = addMenuCopy(win);
+      copy[0].addEventListener('click', (e: Event) => e.stopPropagation());
+
+      copy.find('.uqlSignOut')[0].click();
+
+      expect(win.__signOut).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the signed-in links and logs when sign out fails', async () => {
+      const { win, $ } = await mount(SIGNED_IN);
+      const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+      win.__signOut = vi.fn(() => Promise.reject(new Error('offline')));
+
+      $('#widget .uqlSignOut')[0].click();
+
+      await vi.waitFor(() => expect(error).toHaveBeenCalled());
+      expect($('.uqlControlLinks').hasClass('uqlHideLink')).toBe(false);
+      error.mockRestore();
+    });
+
+    it('logs and keeps the signed-in links when the SDK throws while signing out', async () => {
+      const { win, $ } = await mount(SIGNED_IN);
+      const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+      win.__signOut = vi.fn(() => { throw new Error('sdk not ready'); });
+
+      $('#widget .uqlSignOut')[0].click();
+
+      await vi.waitFor(() => expect(error).toHaveBeenCalled());
+      expect($('.uqlControlLinks').hasClass('uqlHideLink')).toBe(false);
+      error.mockRestore();
+    });
+
+    it('opens the account dropdown of the copy that was tapped, not the others', async () => {
+      const { win, $ } = await mount(SIGNED_IN);
+      const copy = addMenuCopy(win);
+
+      copy.find('.uqlProfileContainer')[0].click();
+
+      expect(copy.find('.uqlLoggedInItemsContainer').hasClass('uqlHideLink')).toBe(false);
+      expect($('#widget .uqlLoggedInItemsContainer').hasClass('uqlHideLink')).toBe(true);
+
+      copy.find('.uqlProfileContainer')[0].click();
+
+      expect(copy.find('.uqlLoggedInItemsContainer').hasClass('uqlHideLink')).toBe(true);
+    });
+
+    it('opens the login dialog from a copy once the dialog is ready', async () => {
+      const { win, w } = await mount(null, { loginURL: { href: '/login' }, loginDialogTitle: 'Welcome back' });
+      const copy = addMenuCopy(win);
+      win.__loginReady = true;
+      const click = new win.MouseEvent('click', { bubbles: true, cancelable: true });
+
+      copy.find('.uqlLoginBtn')[0].dispatchEvent(click);
+
+      expect(w.pub).toHaveBeenCalledWith('login-dialog-show', { title: 'Welcome back' });
+      expect(click.defaultPrevented).toBe(true);
+    });
+
+    it('lets the login link navigate while the dialog is not ready', async () => {
+      const { win, w } = await mount(null);
+      const copy = addMenuCopy(win);
+      const click = new win.MouseEvent('click', { bubbles: true, cancelable: true });
+      let preventedBeforeNavigation = true;
+      // jsdom cannot navigate: record the state the link would navigate with, then stop it.
+      copy.find('.uqlLoginBtn')[0].addEventListener('click', (e: Event) => {
+        preventedBeforeNavigation = e.defaultPrevented;
+        e.preventDefault();
+      });
+
+      copy.find('.uqlLoginBtn')[0].dispatchEvent(click);
+
+      expect(w.pub).not.toHaveBeenCalled();
+      expect(preventedBeforeNavigation).toBe(false);
     });
   });
 

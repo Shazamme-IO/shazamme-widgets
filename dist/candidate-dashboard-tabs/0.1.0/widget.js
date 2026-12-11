@@ -1,5 +1,5 @@
 /* shazamme-widgets — shazamme-widgets v0.1.0
- * Build 34a17b79ce32. Registers window.ShazammeWidget["<name>"].
+ * Build e9cfccb4ff2c. Registers window.ShazammeWidget["<name>"].
  */
 
 var __shazWidgetExport = (() => {
@@ -68,6 +68,18 @@ var __shazWidgetExport = (() => {
   function legacyController(ctx) {
     ensureScriptLoader();
     var data = ctx.data, element = ctx.element, $ = ctx.$ || window.jQuery || window.$, shazamme = ctx.shazamme || window.shazamme;
+    const itemsOf = (res) => {
+      var _a;
+      const body = (_a = res == null ? void 0 : res.response) != null ? _a : res;
+      if (Array.isArray(body)) return body;
+      return Array.isArray(body == null ? void 0 : body.items) ? body.items : [];
+    };
+    const fileRecordOf = (res) => {
+      var _a;
+      if (!(res == null ? void 0 : res.status)) return null;
+      const record = ((_a = res.response) == null ? void 0 : _a.item) || res.response;
+      return (record == null ? void 0 : record.candidateFileID) ? record : null;
+    };
     const DocumentsUrl = "https://shazamme.io/candidate-document";
     const Path = {
       home: data.config.homePage && "/" + data.config.homePage || "/",
@@ -587,12 +599,18 @@ var __shazWidgetExport = (() => {
           shazamme.user().then((u) => {
             var _a;
             shApi.addCandidateFile((_a = u == null ? void 0 : u.candidate) == null ? void 0 : _a.candidateID, file.name, btoa(b), type).then((r) => {
-              let cFile = r.status && r.response.item;
+              let cFile = fileRecordOf(r);
+              if (!cFile) {
+                console.error("Add Candidate File returned no file record", r);
+                ux.showLoading(false);
+                alert(data.config.messageUploadFailed || `Upload failed (${file.name})`);
+                return;
+              }
               ux.el.find("[data-rel=section-candidate-files]").append(ux.candidateFileEl({
                 data: {
                   candidateFileID: cFile.candidateFileID,
                   fileUri: `${DocumentsUrl}/${type}/${cFile.candidateFileID}`,
-                  candidateFileName: cFile.candidateFileName,
+                  candidateFileName: cFile.candidateFileName || file.name,
                   type: dialog.find("[data-rel=candidate-file-type] option:selected").text()
                 }
               }));
@@ -777,12 +795,12 @@ var __shazWidgetExport = (() => {
     let enableExports = (jobApplicationID) => {
       jobApplicationID.forEach((id) => {
         shApi.getScreeningAnswers(id).then((answers) => {
-          if (!answers.response.items || answers.response.items.length == 0) {
+          if (itemsOf(answers).length == 0) {
             return;
           }
-          let templateID = (answers.response.items.find((x) => x.screeningTemplateID) || {}).screeningTemplateID;
+          let templateID = (itemsOf(answers).find((x) => x.screeningTemplateID) || {}).screeningTemplateID;
           shApi.getScreeningTemplate(templateID).then((questions) => {
-            let items = answers.response.items.map((a) => {
+            let items = itemsOf(answers).map((a) => {
               let q = questions.find((x) => x.data.screeningQuestionID === a.screeningQuestionID);
               return {
                 sortOrder: (q == null ? void 0 : q.sortOrder) || 999,
@@ -1009,11 +1027,10 @@ var __shazWidgetExport = (() => {
         });
         shApi.getCandidateFiles(c == null ? void 0 : c.candidateID).then((f) => {
           shApi.getCandidateFileTypes().then((t) => {
-            var _a2, _b, _c, _d;
-            let fileList = (_b = (_a2 = f == null ? void 0 : f.response) == null ? void 0 : _a2.items) == null ? void 0 : _b.map((i) => {
-              var _a3;
+            let fileList = itemsOf(f).map((i) => {
+              var _a2;
               i.data.fileUri = `${DocumentsUrl}/${i.data.siteCandidateFileTypeID}/${i.data.candidateFileID}`;
-              i.data.type = (_a3 = t.response.items.find((x) => x.siteCandidateFileTypeID === i.data.siteCandidateFileTypeID)) == null ? void 0 : _a3.candidateFileType;
+              i.data.type = (_a2 = itemsOf(t).find((x) => x.siteCandidateFileTypeID === i.data.siteCandidateFileTypeID)) == null ? void 0 : _a2.candidateFileType;
               return ux.candidateFileEl(i);
             });
             ux.el.find("[data-rel=section-candidate-files]").empty().append(fileList);
@@ -1025,7 +1042,7 @@ var __shazWidgetExport = (() => {
                 }
               });
             });
-            ux.el.find("[data-rel=modal-new-file] [data-rel=candidate-file-type]").empty().append((_d = (_c = t == null ? void 0 : t.response) == null ? void 0 : _c.items) == null ? void 0 : _d.map((i) => `<option value="${i.siteCandidateFileTypeID}">${i.candidateFileType}</option>`));
+            ux.el.find("[data-rel=modal-new-file] [data-rel=candidate-file-type]").empty().append(itemsOf(t).map((i) => `<option value="${i.siteCandidateFileTypeID}">${i.candidateFileType}</option>`));
           });
         });
         showProfile(c);

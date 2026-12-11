@@ -4,6 +4,24 @@
 // pending-registration poll. Runs inside the build's legacy wrapper:
 // `element`, `data`, `$` and `shazamme` are provided; the SDK load at the
 // bottom is rewritten by the build to the shared loader.
+// List actions answer { status, response: { items } }; a bare array or an error string must not crash a .map().
+const itemsOf = (res) => {
+    const body = res?.response ?? res;
+
+    if (Array.isArray(body)) return body;
+
+    return Array.isArray(body?.items) ? body.items : [];
+};
+
+// Add Candidate File answers with the new record itself as `response`; the older shape wrapped it as `response.item`.
+const fileRecordOf = (res) => {
+    if (!res?.status) return null;
+
+    const record = res.response?.item || res.response;
+
+    return record?.candidateFileID ? record : null;
+};
+
 const DocumentsUrl = 'https://shazamme.io/candidate-document';
 
 const Path = {
@@ -705,7 +723,15 @@ ux.el.find("[data-rel=modal-new-file]")
 
                 shazamme.user().then( u => {
                     shApi.addCandidateFile(u?.candidate?.candidateID, file.name, btoa(b), type).then( (r) => {
-                        let cFile = r.status && r.response.item;
+                        let cFile = fileRecordOf(r);
+
+                        if (!cFile) {
+                            console.error('Add Candidate File returned no file record', r);
+                            ux.showLoading(false);
+                            alert(data.config.messageUploadFailed || `Upload failed (${file.name})`);
+
+                            return;
+                        }
 
                         ux.el
                             .find('[data-rel=section-candidate-files]')
@@ -713,7 +739,7 @@ ux.el.find("[data-rel=modal-new-file]")
                                 data: {
                                     candidateFileID: cFile.candidateFileID,
                                     fileUri: `${DocumentsUrl}/${type}/${cFile.candidateFileID}`,
-                                    candidateFileName: cFile.candidateFileName,
+                                    candidateFileName: cFile.candidateFileName || file.name,
                                     type: dialog.find('[data-rel=candidate-file-type] option:selected').text(),
                                 }
                             }));
@@ -947,15 +973,15 @@ let answerValue = (question, answer) => {
 let enableExports = (jobApplicationID) => {
     jobApplicationID.forEach( id => {
         shApi.getScreeningAnswers(id).then ( answers => {
-            if (!answers.response.items || answers.response.items.length == 0) {
+            if (itemsOf(answers).length == 0) {
                 return;
             }
 
-            let templateID = (answers.response.items.find( x => x.screeningTemplateID ) || {}).screeningTemplateID;
+            let templateID = (itemsOf(answers).find( x => x.screeningTemplateID ) || {}).screeningTemplateID;
 
             shApi.getScreeningTemplate(templateID)
             .then( questions => {
-                let items = answers.response.items.map( a => {
+                let items = itemsOf(answers).map( a => {
                     let q = questions.find( x => x.data.screeningQuestionID === a.screeningQuestionID);
 
                     return {
@@ -1294,9 +1320,9 @@ let main = (w) => {
 
         shApi.getCandidateFiles(c?.candidateID).then( f => {
             shApi.getCandidateFileTypes().then( t => {
-                let fileList = f?.response?.items?.map( i => {
+                let fileList = itemsOf(f).map( i => {
                     i.data.fileUri = `${DocumentsUrl}/${i.data.siteCandidateFileTypeID}/${i.data.candidateFileID}`;
-                    i.data.type = t.response.items.find( x => x.siteCandidateFileTypeID === i.data.siteCandidateFileTypeID )?.candidateFileType;
+                    i.data.type = itemsOf(t).find( x => x.siteCandidateFileTypeID === i.data.siteCandidateFileTypeID )?.candidateFileType;
 
                     return ux.candidateFileEl(i);
                 });
@@ -1321,7 +1347,7 @@ let main = (w) => {
 
                 ux.el.find('[data-rel=modal-new-file] [data-rel=candidate-file-type]')
                     .empty()
-                    .append(t?.response?.items?.map( i => `<option value="${i.siteCandidateFileTypeID}">${i.candidateFileType}</option>`));
+                    .append(itemsOf(t).map( i => `<option value="${i.siteCandidateFileTypeID}">${i.candidateFileType}</option>`));
             });
         });
 

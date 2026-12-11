@@ -1,5 +1,5 @@
 /* shazamme-widgets — shazamme-widgets v0.1.0
- * Build 52c7a067193b. Registers window.ShazammeWidget["<name>"].
+ * Build a3888de12202. Registers window.ShazammeWidget["<name>"].
  */
 
 var __shazWidgetExport = (() => {
@@ -82,6 +82,37 @@ var __shazWidgetExport = (() => {
       home: data.config.pathHome || "home",
       register: linkHref(data.config.registerURL) || "/register"
     };
+    const NAV = ".uqlMainContainer";
+    const showSignedOut = ($root) => {
+      $root.find(".uqlItem,.uqlDivider").removeClass("uqlHideLink");
+      $root.find(".uqlControlLinks").addClass("uqlHideLink");
+      $root.find(".uqlLoggedInItemsContainer").addClass("uqlHideLink");
+    };
+    const bindNavClicks = () => {
+      var _a2;
+      if ((_a2 = window.__uqlQuickNav) == null ? void 0 : _a2.bound) return;
+      window.__uqlQuickNav = { ...window.__uqlQuickNav, bound: true };
+      document.addEventListener("click", (e) => {
+        var _a3;
+        const target = e.target instanceof Element ? e.target : (_a3 = e.target) == null ? void 0 : _a3.parentElement;
+        const current = window.__uqlQuickNav;
+        if (!target || !(current == null ? void 0 : current.w)) return;
+        if (target.closest(".uqlSignOut")) {
+          new Promise((resolve) => resolve(shazamme.firebase().signOut())).then(() => showSignedOut($(NAV))).catch((err) => console.error("quick-nav sign out failed", err));
+          return;
+        }
+        const profile = target.closest(".uqlProfileContainer");
+        if (profile) {
+          const copy = $(profile).closest(NAV);
+          (copy.length ? copy : $(document)).find(".uqlLoggedInItemsContainer").toggleClass("uqlHideLink");
+          return;
+        }
+        if (target.closest(".uqlLoginBtn") && shazamme.bag("login-dialog-ready")) {
+          e.preventDefault();
+          current.w.pub("login-dialog-show", { title: current.loginDialogTitle });
+        }
+      }, true);
+    };
     function UX() {
       this.el = $(element);
       this.uri = new URL(window.location.href);
@@ -123,9 +154,7 @@ var __shazWidgetExport = (() => {
             });
           } else {
             shazamme.store(data.elementId, null);
-            ux.el.find(".uqlItem").removeClass("uqlHideLink");
-            ux.el.find(".uqlControlLinks").addClass("uqlHideLink");
-            ux.el.find(".uqlLoggedInItemsContainer").addClass("uqlHideLink");
+            showSignedOut(ux.el);
           }
         };
         w.sub("site-auth", (u2) => {
@@ -133,12 +162,8 @@ var __shazWidgetExport = (() => {
         });
         manage(u);
       });
-      ux.el.find(".uqlProfileContainer").on("click", function() {
-        $(".uqlLoggedInItemsContainer").toggleClass("uqlHideLink");
-      });
-      ux.el.find(".uqlSignOut").click(function() {
-        shazamme.firebase().signOut();
-      });
+      window.__uqlQuickNav = { ...window.__uqlQuickNav, w, loginDialogTitle: data.config.loginDialogTitle };
+      bindNavClicks();
       ux.el.find(".loggedInContainer").on("mouseenter", function() {
         $(this).find(".uqlLoginBtn").addClass("uqlLoginBtnActive");
       }).on("mouseleave", function() {
@@ -166,18 +191,6 @@ var __shazWidgetExport = (() => {
         }
       });
       ux.el.find(".uqlRegisterBtn").attr("href", Path.register);
-      if (shazamme.bag("login-dialog-ready")) {
-        ux.el.find(".uqlLoginBtn").on("click", function() {
-          w.pub("login-dialog-show", { title: data.config.loginDialogTitle });
-          return false;
-        });
-      }
-      w.sub("login-dialog-ready", () => {
-        ux.el.find(".uqlLoginBtn").on("click", function() {
-          w.pub("login-dialog-show", { title: data.config.loginDialogTitle });
-          return false;
-        });
-      });
     };
     try {
       let user = JSON.parse(decodeURIComponent(escape(atob(localStorage[data.elementId]))));
