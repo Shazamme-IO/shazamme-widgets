@@ -14,12 +14,26 @@ setTimeout(function () {
 
 const ActionUrl = 'https://shazamme.io/Job-Listing/src/php/actions';
 
+// Page fields are typed by hand: buildHref prefixes the host, so keep only a root-relative path
+// ('job-details', ' //en-gb/job-details/?x ' and 'https://site/en-gb/job-details' all -> '/en-gb/job-details').
+const rootPath = (v) => {
+    let p = typeof v === 'string' ? v.trim().replace(/\\/g, '/') : '';
+
+    if (/^[a-z][a-z0-9+.-]*:\/\//i.test(p)) {
+        try { p = new URL(p).pathname; } catch (e) { p = ''; }
+    }
+
+    p = p.split(/[?#]/)[0];
+
+    return p ? ('/' + p).replace(/\/{2,}/g, '/').replace(/\/+$/, '') : '';
+};
+
 const Path = {
     login: "/login",
     alerts: "/job-alerts",
     dashboard: "/dashboard",
-    jobApply: data.config.applicationPage || '/job-application',
-    jobDetails: data.config.detailsPage || '/job-details',
+    jobApply: rootPath(data.config.applicationPage) || '/job-application',
+    jobDetails: rootPath(data.config.detailsPage) || '/job-details',
 };
 
 const Collection = {
@@ -2662,10 +2676,14 @@ const main = (w) => {
         Path.alerts     = site?.configuration?.pathAlerts     || Path.alerts;
         Path.dashboard  = site?.configuration?.pathDashboard  || Path.dashboard;
         // A page set on this widget (e.g. /en-gb/job-details on a language site) beats the site-wide path; site config only replaces the default.
-        const ownPath = (value, fallback) => value && value !== fallback ? value : null;
+        const ownPath = (value, fallback) => {
+            const p = rootPath(value);
 
-        Path.jobApply   = ownPath(data.config.applicationPage, '/job-application') || site?.configuration?.pathJobApply   || Path.jobApply;
-        Path.jobDetails = ownPath(data.config.detailsPage, '/job-details')         || site?.configuration?.pathJobDetails || Path.jobDetails;
+            return p && p !== fallback ? p : null;
+        };
+
+        Path.jobApply   = ownPath(data.config.applicationPage, '/job-application') || rootPath(site?.configuration?.pathJobApply)   || Path.jobApply;
+        Path.jobDetails = ownPath(data.config.detailsPage, '/job-details')         || rootPath(site?.configuration?.pathJobDetails) || Path.jobDetails;
 
         if ((site?.configuration?.jobLocalization || site?.configuration?.jobFieldMap) && !(Collection.job.lang || Collection.job.fieldMap)) {
             shazamme.site().then( s => {
