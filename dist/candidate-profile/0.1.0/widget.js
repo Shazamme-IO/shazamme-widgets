@@ -1,5 +1,5 @@
 /* shazamme-widgets — shazamme-widgets v0.1.0
- * Build 28bb565f25f8. Registers window.ShazammeWidget["<name>"].
+ * Build e6e31e3848b3. Registers window.ShazammeWidget["<name>"].
  */
 
 var __shazWidgetExport = (() => {
@@ -707,7 +707,7 @@ var __shazWidgetExport = (() => {
       ux.el.find("[data-rel=section]").filter(matchesNavigation(button.attr("data-navigation"))).show().find("[data-rel=navigation-section]").first().click();
       ux.el.find("[data-rel=menu]").hide();
       if (data.device === "mobile") {
-        window.location = `#${button.attr("data-navigation")}`;
+        window.location.hash = encodeURIComponent(button.attr("data-navigation"));
       }
     });
     ux.el.find("[data-rel=navigation-section]").on("click", function() {

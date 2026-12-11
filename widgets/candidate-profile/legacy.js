@@ -856,7 +856,7 @@ ux.el.find('[data-rel=navigation]').on('click', function() {
     ux.el.find('[data-rel=menu]').hide();
 
     if (data.device === 'mobile') {
-        window.location = `#${button.attr('data-navigation')}`;
+        window.location.hash = encodeURIComponent(button.attr('data-navigation'));
     }
 });
 
