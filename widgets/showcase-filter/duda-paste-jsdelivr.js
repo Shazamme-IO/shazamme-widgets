@@ -1,4 +1,4 @@
-// LAST UPDATED: 2026-12-17 18:00 AEDT (v0.1.78)
+// LAST UPDATED: 2026-12-17 09:06 AEDT (v0.1.78)
 // Change: New widget. Showcase Filter, the Studio client website gallery and home portfolio with accessible market and type filters. TypeScript build, no SDK.
 // ===========================================================================
 // PASTE THIS ENTIRE FILE into the Duda widget's JavaScript tab, replacing the

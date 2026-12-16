@@ -1,4 +1,4 @@
-// LAST UPDATED: 2026-12-17 18:00 AEDT (v0.1.78)
+// LAST UPDATED: 2026-12-17 09:06 AEDT (v0.1.78)
 // Change: New widget. ATS Floating Gallery, the Studio orbit-glass panel of ATS logo tiles with the float, hover lift and a Pause / Resume button. TypeScript build, no SDK.
 // ===========================================================================
 // PASTE THIS ENTIRE FILE into the Duda widget's JavaScript tab, replacing the

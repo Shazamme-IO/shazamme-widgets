@@ -1,4 +1,4 @@
-// LAST UPDATED: 2026-12-17 18:00 AEDT (v0.1.78)
+// LAST UPDATED: 2026-12-17 09:06 AEDT (v0.1.78)
 // Change: New widget. Studio Hero Visual, the HTML-drawn Studio hero cards (connector workflow, product workspaces, AI workspace, editorial cards) from one block list, with Pause / Resume. TypeScript build, no SDK.
 // ===========================================================================
 // PASTE THIS ENTIRE FILE into the Duda widget's JavaScript tab, replacing the

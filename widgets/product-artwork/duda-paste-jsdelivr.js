@@ -1,4 +1,4 @@
-// LAST UPDATED: 2026-12-17 18:00 AEDT (v0.1.78)
+// LAST UPDATED: 2026-12-17 09:06 AEDT (v0.1.78)
 // Change: New widget. Product Artwork, the Studio product artworks (CRM mock, 3D chart, ATS orbit, MCP workspace and more) and signature cards, drawn from the Studio markup with every word editable. TypeScript build, no SDK.
 // ===========================================================================
 // PASTE THIS ENTIRE FILE into the Duda widget's JavaScript tab, replacing the
