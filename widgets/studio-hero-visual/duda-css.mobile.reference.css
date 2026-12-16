@@ -1,0 +1,9 @@
+.shm-hv .shm-hv-ring { inset: 10% 0 7%; }
+.shm-hv .shm-hv-shell { padding: 17px; }
+.shm-hv .shm-hv-formgrid { grid-template-columns: 1fr; }
+.shm-hv[data-frame="spatial"] .shm-hv-scene { padding: 8px 0 18px; perspective: 900px; }
+.shm-hv[data-frame="spatial"] .shm-hv-stage { margin: 0; transform: none; }
+.shm-hv[data-frame="spatial"] .shm-hv-shell { transform: none; padding: 17px; }
+.shm-hv[data-frame="spatial"] .shm-hv-backplate { inset: 3% 5%; border-radius: 12px; }
+.shm-hv .shm-hv-pause, .shm-hv .shm-hv-run { padding: 14px 24px; }
+.shm-hv { overflow-x: clip; }

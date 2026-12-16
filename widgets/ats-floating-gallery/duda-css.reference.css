@@ -25,15 +25,33 @@
 .shm-ats .shm-ats-controls { display: flex; justify-content: flex-end; }
 .shm-ats:not(.is-ready) .shm-ats-pause { visibility: hidden; }
 .shm-ats .shm-ats-pause[hidden] { display: none; }
-.shm-ats .shm-ats-pause { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 14px 32px; line-height: 1.2; margin: 0; border: 0 solid transparent; border-radius: 20px; background-color: transparent; color: #bcbcc0; font: inherit; font-size: 11px; cursor: pointer; }
+.shm-ats .shm-ats-pause { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 14px 32px; line-height: 1.2; margin: 0; border: 0 solid transparent; border-radius: 20px; background-color: transparent; color: #bcbcc0; font-family: inherit; font-weight: inherit; letter-spacing: inherit; font-size: 11px; cursor: pointer; }
 .shm-ats .shm-ats-pause:hover { color: #ffffff; }
 .shm-ats .shm-ats-pause:focus-visible { outline: 2px solid #F621A4; outline-offset: 2px; }
 
 .shm-ats.no-float .shm-ats-glass { animation: none; }
 .shm-ats.is-paused .shm-ats-glass, .shm-ats.is-offscreen .shm-ats-glass { animation-play-state: paused; }
 .shm-ats.is-paused .shm-ats-tile { transition: none; }
+/* Frame: spatial (the /integrations hero, .spatial-scene.ats-art in spatial-system.css): back plates, a 3D tilt
+   that follows the pointer, tiles raised towards the viewer, no float. */
+.shm-ats .shm-ats-backplate { display: none; }
+.shm-ats[data-frame="spatial"] { perspective: 1200px; padding: 22px 12px 30px; }
+.shm-ats[data-frame="spatial"] .shm-ats-ring { display: none; }
+.shm-ats[data-frame="spatial"] .shm-ats-stage { max-width: 920px; margin: 0 auto; padding: 0; transform-style: preserve-3d; transform: rotateX(var(--shm-ats-rx, 2deg)) rotateY(var(--shm-ats-ry, -4deg)) translateY(var(--shm-ats-lift, 0px)); transition: transform .25s ease-out; }
+.shm-ats[data-frame="spatial"] .shm-ats-backplate { display: block; position: absolute; z-index: 0; inset: 4% 5% 7%; border: 1px solid color-mix(in srgb, #f621a4 45%, #b4b4b4); border-radius: 26px; transform: translate3d(6%, 5%, -42px) rotate(-7deg); background: linear-gradient(135deg, #ffffff1a, transparent); box-shadow: 0 28px 65px #0002; pointer-events: none; }
+.shm-ats[data-frame="spatial"] .shm-ats-backplate-2 { transform: translate3d(-5%, 8%, -82px) rotate(6deg); opacity: .5; }
+.shm-ats[data-frame="spatial"] .shm-ats-glass { z-index: 1; max-width: none; animation: none; transform: translateZ(30px); box-shadow: 0 28px 70px #000b, 0 0 50px #f621a430; }
+.shm-ats[data-frame="spatial"] .shm-ats-tile { transform: translateZ(45px); }
+.shm-ats[data-frame="spatial"] .shm-ats-tile:hover, .shm-ats[data-frame="spatial"] .shm-ats-tile:focus-visible { transform: translateZ(65px) translateY(-6px); }
+.shm-ats[data-frame="spatial"].is-paused .shm-ats-stage { transform: none; transition: none; transform-style: flat; }
+.shm-ats[data-frame="spatial"].is-paused .shm-ats-glass, .shm-ats[data-frame="spatial"].is-paused .shm-ats-tile { transform: none; }
+.shm-ats[data-frame="spatial"] .shm-ats-note { font-size: clamp(15px, 1.25vw, 18px); line-height: 1.62; color: #bdbdc4; }
+.shm-ats[data-frame="spatial"] .shm-ats-controls { justify-content: center; }
+.shm-ats[data-frame="spatial"] .shm-ats-pause { margin-top: 18px; border: 1px solid #999999; border-radius: 99px; color: inherit; font-size: 12px; }
 @keyframes shm-ats-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
 @media (min-width: 768px) and (max-width: 1023px) { .shm-ats .shm-ats-grid { --shm-ats-cols: var(--shm-ats-cols-t, 4); } }
 @media (prefers-reduced-motion: reduce) {
+  .shm-ats:not(.is-resumed) .shm-ats-backplate { display: none; }
+  .shm-ats[data-frame="spatial"]:not(.is-resumed) .shm-ats-stage { transform: none; transform-style: flat; }
   .shm-ats:not(.is-resumed) .shm-ats-glass, .shm-ats:not(.is-resumed) .shm-ats-tile { animation: none; transition: none; transform: none; }
 }

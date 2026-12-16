@@ -59,3 +59,12 @@ describe('ats-floating-gallery bundle', () => {
     expect(read(W, 'duda-ai-prompt-1-tiles.md').match(/^\d+\. logo:/gm)).toHaveLength(15);
   });
 });
+
+describe('ats-floating-gallery spatial frame (/integrations hero)', () => {
+  it('turns on the back plates and keeps a pause button for the tilt with the float off', async () => {
+    const el = await mount(W, { frame: 'spatial', float: 'false', tiles: [tile('A', '/a')] });
+    expect(el.querySelector<HTMLElement>('.shm-ats')!.dataset.frame).toBe('spatial');
+    expect(el.querySelectorAll('.shm-ats-backplate')).toHaveLength(2);
+    expect(el.querySelector<HTMLButtonElement>('.shm-ats-pause')!.hidden).toBe(false);
+  });
+});

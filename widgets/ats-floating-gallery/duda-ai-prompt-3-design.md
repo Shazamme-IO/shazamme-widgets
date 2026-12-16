@@ -9,6 +9,8 @@ Build the Design Editor for this widget. Every line is one style a site builder 
 - Panel maximum width | selector: .shm-ats .shm-ats-glass | property: max-width | default: 880px
 - Float speed (one full rise and fall, for example 9s) | selector: .shm-ats .shm-ats-glass | property: animation-duration | default: 9s
 - Orbit ring colour | selector: .shm-ats .shm-ats-ring | property: border-color | default: #f621a4a0
+- Back plate border colour (spatial frame) | selector: .shm-ats .shm-ats-backplate | property: border-color | default: #d27cb2
+- Tilt response speed (spatial frame) | selector: .shm-ats .shm-ats-stage | property: transition-duration | default: 0.25s
 
 **Text**
 

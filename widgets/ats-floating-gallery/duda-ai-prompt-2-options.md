@@ -11,6 +11,7 @@ Build the Content Editor for this widget, part 2 of 2. Create two tabs: "Text" a
 - Tiles per row on desktop | key: columnsDesktop | type: number | default: 5 | help: 1 to 8. Screens 1024px wide and up. A short last row is centred.
 - Tiles per row on tablet | key: columnsTablet | type: number | default: 4 | help: 1 to 8. Screens 768px to 1023px wide.
 - Tiles per row on mobile | key: columnsMobile | type: number | default: 3 | help: 1 to 6. Screens 767px wide and under.
+- Frame | key: frame | type: dropdown | default: rings | options: rings, spatial | help: rings = the floating glass panel with two pink orbit rings (home and regional pages). spatial = the /integrations hero: tilted 3D scene with back plates that follows the pointer; the float is off in this frame.
 - Float the panel | key: float | type: toggle | default: true | help: The glass panel rises and falls by 7 pixels. Speed is in the Design Editor.
 - Show the orbit rings | key: showRings | type: toggle | default: true | help: The two pink rings behind the panel.
 - Show the pause button | key: showPause | type: toggle | default: true | help: Lets visitors stop the float. Hidden when the float is off.

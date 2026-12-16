@@ -6,15 +6,19 @@
 // Registered as window.ShazammeWidget["ats-floating-gallery"]. No SDK, no network calls.
 
 import type { DudaData } from '../../core/config';
-import { clampInt, flag, safeUrl, text } from '../../core/site-jobs';
+import { clampInt, flag, pick, safeUrl, text } from '../../core/site-jobs';
 import { cleanHref, wireMotion } from '../../core/motion';
+import { wireSpatial } from '../../core/spatial';
 
 interface WidgetContext {
   element: HTMLElement;
   data?: DudaData;
 }
 
+export const FRAMES = ['rings', 'spatial'] as const;
+
 export interface Settings {
+  frame: (typeof FRAMES)[number];
   columns: { d: number; t: number; m: number };
   float: boolean;
   showRings: boolean;
@@ -25,6 +29,7 @@ export interface Settings {
 
 export function readSettings(c: Record<string, unknown>): Settings {
   return {
+    frame: pick(c.frame, FRAMES, 'rings'),
     columns: {
       d: clampInt(c.columnsDesktop, 5, 1, 8),
       t: clampInt(c.columnsTablet, 4, 1, 8),
@@ -60,6 +65,7 @@ export default function atsFloatingGallery({ element, data }: WidgetContext): vo
   root.style.setProperty('--shm-ats-cols-d', String(s.columns.d));
   root.style.setProperty('--shm-ats-cols-t', String(s.columns.t));
   root.style.setProperty('--shm-ats-cols-m', String(s.columns.m));
+  root.dataset.frame = s.frame;
   root.classList.toggle('no-float', !s.float);
   root.classList.toggle('no-rings', !s.showRings);
 
@@ -68,8 +74,10 @@ export default function atsFloatingGallery({ element, data }: WidgetContext): vo
   }
 
   const button = root.querySelector<HTMLButtonElement>('.shm-ats-pause');
-  if (button) button.hidden = !s.showPause || !s.float;
+  const spatial = s.frame === 'spatial';
+  if (button) button.hidden = !s.showPause || (!s.float && !spatial);
   const motion = wireMotion({ root, button, pauseLabel: s.pauseLabel, resumeLabel: s.resumeLabel });
-  teardowns.set(element, motion.teardown);
+  const stopTilt = spatial ? wireSpatial(root, 'shm-ats', motion.isPaused) : () => undefined;
+  teardowns.set(element, () => { motion.teardown(); stopTilt(); });
   root.classList.add('is-ready');
 }

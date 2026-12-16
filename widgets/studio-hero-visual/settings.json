@@ -1,0 +1,101 @@
+{
+  "_comment": "Every data.config key Studio Hero Visual reads. One widget, many Studio hero cards: the frame (floating card or spatial scene), theme and accent pick the look; the blocks list carries every line of text. Content Editor from duda-ai-prompt-1..2; colours, radius, font sizes and motion speeds are Design Editor keys (duda-ai-prompt-3-design.md). Ready-made block lists for each Studio page are in VARIANTS.md.",
+  "widget": "studio-hero-visual",
+  "sdk": false,
+  "fields": [
+    {
+      "key": "frame",
+      "type": "dropdown",
+      "default": "float",
+      "options": [
+        "float",
+        "spatial"
+      ]
+    },
+    {
+      "key": "theme",
+      "type": "dropdown",
+      "default": "dark",
+      "options": [
+        "dark",
+        "light"
+      ]
+    },
+    {
+      "key": "accent",
+      "type": "dropdown",
+      "default": "blue",
+      "options": [
+        "pink",
+        "blue",
+        "green",
+        "purple"
+      ]
+    },
+    {
+      "key": "topLabel",
+      "type": "text",
+      "default": "shazamme / Connected workflow"
+    },
+    {
+      "key": "title",
+      "type": "textarea",
+      "default": ""
+    },
+    {
+      "key": "blocks",
+      "type": "list",
+      "default": [],
+      "help": "One item per line of the card. Item keys: type, label, text, extra."
+    },
+    {
+      "key": "stepLines",
+      "type": "boolean",
+      "default": true
+    },
+    {
+      "key": "density",
+      "type": "dropdown",
+      "default": "regular",
+      "options": [
+        "regular",
+        "compact"
+      ]
+    },
+    {
+      "key": "chip1Label",
+      "type": "text",
+      "default": ""
+    },
+    {
+      "key": "chip1Text",
+      "type": "text",
+      "default": ""
+    },
+    {
+      "key": "chip2Label",
+      "type": "text",
+      "default": ""
+    },
+    {
+      "key": "chip2Text",
+      "type": "text",
+      "default": ""
+    },
+    {
+      "key": "showPause",
+      "type": "boolean",
+      "default": true
+    },
+    {
+      "key": "pauseLabel",
+      "type": "text",
+      "default": "Pause motion"
+    },
+    {
+      "key": "resumeLabel",
+      "type": "text",
+      "default": "Resume motion"
+    }
+  ]
+}

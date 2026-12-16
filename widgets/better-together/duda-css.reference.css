@@ -40,7 +40,7 @@
 .shm-tg .shm-tg-controls { display: flex; justify-content: flex-end; margin-top: 8px; }
 .shm-tg:not(.is-ready) .shm-tg-pause { visibility: hidden; }
 .shm-tg .shm-tg-pause[hidden] { display: none; }
-.shm-tg .shm-tg-pause { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 14px 32px; line-height: 1.2; margin: 0; border: 0 solid transparent; border-radius: 20px; background-color: transparent; color: #45454b; font: inherit; font-size: 11px; cursor: pointer; }
+.shm-tg .shm-tg-pause { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 14px 32px; line-height: 1.2; margin: 0; border: 0 solid transparent; border-radius: 20px; background-color: transparent; color: #45454b; font-family: inherit; font-weight: inherit; letter-spacing: inherit; font-size: 11px; cursor: pointer; }
 .shm-tg .shm-tg-pause:hover { color: #151515; }
 .shm-tg .shm-tg-pause:focus-visible { outline: 2px solid #F621A4; outline-offset: 2px; }
 

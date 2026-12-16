@@ -3,17 +3,81 @@
   "widget": "ats-floating-gallery",
   "sdk": false,
   "fields": [
-    { "key": "tiles", "type": "list", "default": [], "help": "One item per ATS. Item keys: logo, name, link." },
-    { "key": "title", "type": "text", "default": "Works with your ATS." },
-    { "key": "lead", "type": "text", "default": "Connect Shazamme with leading ATS and recruitment platforms." },
-    { "key": "note", "type": "textarea", "default": "" },
-    { "key": "columnsDesktop", "type": "number", "default": 5, "min": 1, "max": 8 },
-    { "key": "columnsTablet", "type": "number", "default": 4, "min": 1, "max": 8 },
-    { "key": "columnsMobile", "type": "number", "default": 3, "min": 1, "max": 6 },
-    { "key": "float", "type": "boolean", "default": true },
-    { "key": "showRings", "type": "boolean", "default": true },
-    { "key": "showPause", "type": "boolean", "default": true },
-    { "key": "pauseLabel", "type": "text", "default": "Pause motion" },
-    { "key": "resumeLabel", "type": "text", "default": "Resume motion" }
+    {
+      "key": "tiles",
+      "type": "list",
+      "default": [],
+      "help": "One item per ATS. Item keys: logo, name, link."
+    },
+    {
+      "key": "title",
+      "type": "text",
+      "default": "Works with your ATS."
+    },
+    {
+      "key": "lead",
+      "type": "text",
+      "default": "Connect Shazamme with leading ATS and recruitment platforms."
+    },
+    {
+      "key": "note",
+      "type": "textarea",
+      "default": ""
+    },
+    {
+      "key": "columnsDesktop",
+      "type": "number",
+      "default": 5,
+      "min": 1,
+      "max": 8
+    },
+    {
+      "key": "columnsTablet",
+      "type": "number",
+      "default": 4,
+      "min": 1,
+      "max": 8
+    },
+    {
+      "key": "columnsMobile",
+      "type": "number",
+      "default": 3,
+      "min": 1,
+      "max": 6
+    },
+    {
+      "key": "frame",
+      "type": "dropdown",
+      "default": "rings",
+      "options": [
+        "rings",
+        "spatial"
+      ]
+    },
+    {
+      "key": "float",
+      "type": "boolean",
+      "default": true
+    },
+    {
+      "key": "showRings",
+      "type": "boolean",
+      "default": true
+    },
+    {
+      "key": "showPause",
+      "type": "boolean",
+      "default": true
+    },
+    {
+      "key": "pauseLabel",
+      "type": "text",
+      "default": "Pause motion"
+    },
+    {
+      "key": "resumeLabel",
+      "type": "text",
+      "default": "Resume motion"
+    }
   ]
 }

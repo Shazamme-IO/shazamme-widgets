@@ -29,7 +29,7 @@
   min-height: 44px; padding: 14px 32px; line-height: 1.2;
   margin: 0; border: 0 solid transparent; border-radius: 20px;
   background-color: transparent; color: #bcbcc0;
-  font: inherit; font-size: 10px; cursor: pointer;
+  font-family: inherit; font-weight: inherit; letter-spacing: inherit; font-size: 10px; cursor: pointer;
 }
 .shm-tpca .shm-tpca-pause:hover { color: #ffffff; }
 .shm-tpca .shm-tpca-pause:focus-visible { outline: 2px solid #F621A4; outline-offset: 2px; }

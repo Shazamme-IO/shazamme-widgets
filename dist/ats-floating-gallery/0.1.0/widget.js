@@ -1,5 +1,5 @@
 /* shazamme-widgets — shazamme-widgets v0.1.0
- * Build 0fca39447630. Registers window.ShazammeWidget["<name>"].
+ * Build 012c2177f1d7. Registers window.ShazammeWidget["<name>"].
  */
 "use strict";
 var __shazWidgetExport = (() => {
@@ -24,6 +24,7 @@ var __shazWidgetExport = (() => {
   // widgets/ats-floating-gallery/index.ts
   var index_exports = {};
   __export(index_exports, {
+    FRAMES: () => FRAMES,
     default: () => atsFloatingGallery,
     readSettings: () => readSettings
   });
@@ -53,6 +54,11 @@ var __shazWidgetExport = (() => {
       if (s === "false" || s === "0" || s === "no" || s === "off") return false;
     }
     return fallback;
+  }
+  function pick(v, allowed, fallback) {
+    var _a;
+    const s = text(v).toLowerCase();
+    return (_a = allowed.find((a) => a.toLowerCase() === s)) != null ? _a : fallback;
   }
 
   // core/motion.ts
@@ -123,9 +129,56 @@ var __shazWidgetExport = (() => {
     }
   }
 
+  // core/spatial.ts
+  var MIN_WIDTH = 900;
+  var TILT_X = 8;
+  var TILT_Y = 11;
+  var LIFT_MAX = 12;
+  var LIFT_RATE = 0.035;
+  function wireSpatial(scene, prefix, isPaused) {
+    const win = scene == null ? void 0 : scene.ownerDocument.defaultView;
+    if (!win || !scene) return () => void 0;
+    const set = (rx, ry, lift) => {
+      scene.style.setProperty(`--${prefix}-rx`, `${rx}deg`);
+      scene.style.setProperty(`--${prefix}-ry`, `${ry}deg`);
+      scene.style.setProperty(`--${prefix}-lift`, `${lift}px`);
+    };
+    const reset = () => [`--${prefix}-rx`, `--${prefix}-ry`, `--${prefix}-lift`].forEach((p) => scene.style.removeProperty(p));
+    const move = (e) => {
+      if (isPaused() || e.pointerType === "touch" || win.innerWidth < MIN_WIDTH) return;
+      const r = scene.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      set(-(e.clientY - r.top - r.height / 2) / r.height * TILT_X, (e.clientX - r.left - r.width / 2) / r.width * TILT_Y, 0);
+    };
+    let ticking = false;
+    const scroll = () => {
+      if (ticking || isPaused() || win.innerWidth < MIN_WIDTH) return;
+      ticking = true;
+      win.requestAnimationFrame(() => {
+        ticking = false;
+        const r = scene.getBoundingClientRect();
+        if (r.bottom > 0 && r.top < win.innerHeight) {
+          const lift = Math.max(-LIFT_MAX, Math.min(LIFT_MAX, (win.innerHeight / 2 - r.top - r.height / 2) * LIFT_RATE));
+          scene.style.setProperty(`--${prefix}-lift`, `${lift}px`);
+        }
+      });
+    };
+    scene.addEventListener("pointermove", move);
+    scene.addEventListener("pointerleave", reset);
+    win.addEventListener("scroll", scroll, { passive: true });
+    return () => {
+      scene.removeEventListener("pointermove", move);
+      scene.removeEventListener("pointerleave", reset);
+      win.removeEventListener("scroll", scroll);
+      reset();
+    };
+  }
+
   // widgets/ats-floating-gallery/index.ts
+  var FRAMES = ["rings", "spatial"];
   function readSettings(c) {
     return {
+      frame: pick(c.frame, FRAMES, "rings"),
       columns: {
         d: clampInt(c.columnsDesktop, 5, 1, 8),
         t: clampInt(c.columnsTablet, 4, 1, 8),
@@ -160,15 +213,21 @@ var __shazWidgetExport = (() => {
     root.style.setProperty("--shm-ats-cols-d", String(s.columns.d));
     root.style.setProperty("--shm-ats-cols-t", String(s.columns.t));
     root.style.setProperty("--shm-ats-cols-m", String(s.columns.m));
+    root.dataset.frame = s.frame;
     root.classList.toggle("no-float", !s.float);
     root.classList.toggle("no-rings", !s.showRings);
     if (!root.querySelector(".shm-ats-cell") && (data == null ? void 0 : data.inEditor)) {
       (_d = root.querySelector(".shm-ats-grid")) == null ? void 0 : _d.insertAdjacentHTML("beforebegin", `<p class="shm-ats-empty">${EDITOR_NOTE}</p>`);
     }
     const button = root.querySelector(".shm-ats-pause");
-    if (button) button.hidden = !s.showPause || !s.float;
+    const spatial = s.frame === "spatial";
+    if (button) button.hidden = !s.showPause || !s.float && !spatial;
     const motion = wireMotion({ root, button, pauseLabel: s.pauseLabel, resumeLabel: s.resumeLabel });
-    teardowns.set(element, motion.teardown);
+    const stopTilt = spatial ? wireSpatial(root, "shm-ats", motion.isPaused) : () => void 0;
+    teardowns.set(element, () => {
+      motion.teardown();
+      stopTilt();
+    });
     root.classList.add("is-ready");
   }
   return __toCommonJS(index_exports);
