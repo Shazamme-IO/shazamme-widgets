@@ -1,0 +1,18 @@
+<div class="shm-sf" data-shm-sf data-style="{{style}}">
+  <div class="shm-sf-head">
+    {{#if intro}}<p class="shm-sf-intro">{{intro}}</p>{{/if}}
+    <div class="shm-sf-filters"></div>
+  </div>
+  <p class="shm-sf-status" role="status" aria-live="polite"></p>
+  <ul class="shm-sf-grid" role="list">
+    {{#each items}}
+    <li class="shm-sf-item" data-market="{{market}}" data-type="{{type}}">
+      {{#if image}}<a class="shm-sf-picwrap" href="{{link}}" tabindex="-1" aria-hidden="true"><img class="shm-sf-pic" src="{{image}}" alt="" width="640" height="360" loading="lazy" decoding="async"></a>{{/if}}
+      <small class="shm-sf-meta"><span class="shm-sf-market">{{market}}</span> / <span class="shm-sf-type">{{type}}</span></small>
+      <h3 class="shm-sf-name">{{name}}</h3>
+      {{#if link}}<a class="shm-sf-live" href="{{link}}">{{#if linkLabel}}{{linkLabel}}{{else}}Explore live website ↗{{/if}}</a>{{/if}}
+      {{#if sourceLabel}}<a class="shm-sf-source" href="{{sourceUrl}}">{{sourceLabel}}</a>{{/if}}
+    </li>
+    {{/each}}
+  </ul>
+</div>

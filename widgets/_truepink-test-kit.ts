@@ -53,5 +53,5 @@ export function designSelectorsMissing(widget: string): string[] {
   const css = ['duda-css.reference.css', 'duda-css.mobile.reference.css'].map((f) => read(widget, f)).join('\n');
   const design = readdirSync(join(here, widget)).filter((f) => /^duda-ai-prompt-.*design\.md$/.test(f)).map((f) => read(widget, f)).join('\n');
   const sels = [...design.matchAll(/selector: ([^|]+) \|/g)].map((m) => m[1].trim());
-  return sels.filter((sel) => !sel.split(/\s+/).every((part) => css.includes(part.replace(/:(hover|focus-visible)$/, ''))));
+  return sels.filter((sel) => !sel.split(/[\s,]+/).filter(Boolean).every((part) => css.includes(part.replace(/:(hover|focus-visible)$/, ''))));
 }

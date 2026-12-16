@@ -1,0 +1,17 @@
+{
+  "_comment": "Every data.config key Showcase Filter reads. Cards, names and links render in the HTML tab; the script builds the filter buttons from the cards' markets and types. Colours, radius and font sizes are Design Editor keys. No motion runs on its own, so there is no pause button.",
+  "widget": "showcase-filter",
+  "sdk": false,
+  "fields": [
+    { "key": "items", "type": "list", "default": [], "help": "One item per website. Item keys: name, market, type, link, linkLabel, image, sourceLabel, sourceUrl." },
+    { "key": "style", "type": "dropdown", "default": "tiles", "options": ["tiles", "work"] },
+    { "key": "intro", "type": "text", "default": "" },
+    { "key": "showMarketFilter", "type": "boolean", "default": true },
+    { "key": "showTypeFilter", "type": "boolean", "default": true },
+    { "key": "allLabel", "type": "text", "default": "All" },
+    { "key": "marketGroupLabel", "type": "text", "default": "Filter by market" },
+    { "key": "typeGroupLabel", "type": "text", "default": "Filter by type" },
+    { "key": "statusText", "type": "text", "default": "Showing {shown} of {total} websites" },
+    { "key": "emptyText", "type": "text", "default": "No websites match. Choose another filter." }
+  ]
+}
