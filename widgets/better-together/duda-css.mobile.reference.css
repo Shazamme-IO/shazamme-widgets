@@ -1,0 +1,8 @@
+.shm-tg .shm-tg-shell { grid-template-columns: 1fr; border-radius: 24px; min-height: 0; }
+.shm-tg .shm-tg-options { padding: 18px 23px 0; }
+.shm-tg .shm-tg-summary { font-size: 21px; }
+.shm-tg .shm-tg-stage { height: 340px; }
+.shm-tg .shm-tg-art { width: 88%; height: 66%; }
+.shm-tg .shm-tg-art-2 { width: 69%; height: 58%; bottom: 6%; }
+.shm-tg .shm-tg-pause { padding: 14px 24px; }
+.shm-tg .shm-tg-heading { font-size: clamp(28px, 6vw, 42px); }

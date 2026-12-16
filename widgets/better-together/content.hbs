@@ -1,0 +1,24 @@
+<div class="shm-tg" data-shm-tg>
+  {{#if heading}}<h2 class="shm-tg-heading">{{heading}}</h2>{{/if}}
+  <div class="shm-tg-shell">
+    <div class="shm-tg-options">
+      {{#each items}}
+      <details class="shm-tg-item">
+        <summary class="shm-tg-summary">{{title}}</summary>
+        <p class="shm-tg-body">{{body}}</p>
+        <div class="shm-tg-links">{{#if link1Label}}<a class="shm-tg-link" href="{{link1Url}}">{{link1Label}}</a>{{/if}}{{#if link2Label}}<a class="shm-tg-link" href="{{link2Url}}">{{link2Label}}</a>{{/if}}</div>
+      </details>
+      {{/each}}
+    </div>
+    <div class="shm-tg-stage">
+      {{#each items}}
+      <div class="shm-tg-visual" data-stage="{{stage}}">
+        {{#if image1}}<div class="shm-tg-art shm-tg-art-1" data-blend="{{image1Blend}}"><img class="shm-tg-img" src="{{image1}}" alt="{{image1Alt}}" loading="lazy" decoding="async"></div>{{/if}}
+        {{#if image2}}<div class="shm-tg-art shm-tg-art-2" data-blend="{{image2Blend}}"><img class="shm-tg-img" src="{{image2}}" alt="{{image2Alt}}" loading="lazy" decoding="async"></div>{{/if}}
+        {{#if caption}}<span class="shm-tg-caption">{{caption}}</span>{{/if}}
+      </div>
+      {{/each}}
+    </div>
+  </div>
+  <div class="shm-tg-controls"><button type="button" class="shm-tg-pause" aria-pressed="false">{{#if pauseLabel}}{{pauseLabel}}{{else}}Pause motion{{/if}}</button></div>
+</div>

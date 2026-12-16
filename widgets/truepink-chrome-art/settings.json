@@ -1,0 +1,17 @@
+{
+  "_comment": "Every data.config key TruePink Chrome Art reads. The Content Editor is built from duda-ai-prompt-1-content.md; port.test.ts keeps this file, that prompt and index.ts in step. Motion speed and sweep strength are Design Editor keys (animation-duration and opacity), not settings.",
+  "widget": "truepink-chrome-art",
+  "sdk": false,
+  "fields": [
+    { "key": "image", "type": "image", "default": "https://irp.cdn-website.com/aa27d590/dms3rep/multi/ribbon-floating.webp" },
+    { "key": "alt", "type": "text", "default": "Fluid chrome sculpture with silver, blue and pink reflections" },
+    { "key": "imageWidth", "type": "number", "default": 711, "min": 1, "max": 6000 },
+    { "key": "imageHeight", "type": "number", "default": 275, "min": 1, "max": 6000 },
+    { "key": "maxWidth", "type": "number", "default": 880, "min": 120, "max": 2400 },
+    { "key": "drift", "type": "boolean", "default": true },
+    { "key": "sweep", "type": "boolean", "default": true },
+    { "key": "showPause", "type": "boolean", "default": true },
+    { "key": "pauseLabel", "type": "text", "default": "Pause artwork motion" },
+    { "key": "resumeLabel", "type": "text", "default": "Enable artwork motion" }
+  ]
+}

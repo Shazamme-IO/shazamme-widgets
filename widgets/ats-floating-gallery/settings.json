@@ -1,0 +1,19 @@
+{
+  "_comment": "Every data.config key ATS Floating Gallery reads. The Content Editor is built from duda-ai-prompt-1-tiles.md and duda-ai-prompt-2-options.md; port.test.ts keeps this file, those prompts and index.ts in step. Colours, radius, font sizes and float speed are Design Editor keys.",
+  "widget": "ats-floating-gallery",
+  "sdk": false,
+  "fields": [
+    { "key": "tiles", "type": "list", "default": [], "help": "One item per ATS. Item keys: logo, name, link." },
+    { "key": "title", "type": "text", "default": "Works with your ATS." },
+    { "key": "lead", "type": "text", "default": "Connect Shazamme with leading ATS and recruitment platforms." },
+    { "key": "note", "type": "textarea", "default": "" },
+    { "key": "columnsDesktop", "type": "number", "default": 5, "min": 1, "max": 8 },
+    { "key": "columnsTablet", "type": "number", "default": 4, "min": 1, "max": 8 },
+    { "key": "columnsMobile", "type": "number", "default": 3, "min": 1, "max": 6 },
+    { "key": "float", "type": "boolean", "default": true },
+    { "key": "showRings", "type": "boolean", "default": true },
+    { "key": "showPause", "type": "boolean", "default": true },
+    { "key": "pauseLabel", "type": "text", "default": "Pause motion" },
+    { "key": "resumeLabel", "type": "text", "default": "Resume motion" }
+  ]
+}

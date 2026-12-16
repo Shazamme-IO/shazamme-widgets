@@ -1,0 +1,18 @@
+<div class="shm-ats" data-shm-ats>
+  <div class="shm-ats-stage">
+    <span class="shm-ats-ring shm-ats-ring-1" aria-hidden="true"></span>
+    <span class="shm-ats-ring shm-ats-ring-2" aria-hidden="true"></span>
+    <div class="shm-ats-glass">
+      <span class="shm-ats-edge" aria-hidden="true"></span>
+      {{#if title}}<h3 class="shm-ats-title">{{title}}</h3>{{/if}}
+      {{#if lead}}<p class="shm-ats-lead">{{lead}}</p>{{/if}}
+      <ul class="shm-ats-grid" role="list">
+        {{#each tiles}}
+        <li class="shm-ats-cell"><a class="shm-ats-tile" href="{{link}}"><img class="shm-ats-logo" src="{{logo}}" alt="" width="156" height="132" loading="lazy" decoding="async"><span class="shm-ats-name">{{name}}</span></a></li>
+        {{/each}}
+      </ul>
+      {{#if note}}<p class="shm-ats-note">{{note}}</p>{{/if}}
+    </div>
+  </div>
+  <div class="shm-ats-controls"><button type="button" class="shm-ats-pause" aria-pressed="false">{{#if pauseLabel}}{{pauseLabel}}{{else}}Pause motion{{/if}}</button></div>
+</div>
