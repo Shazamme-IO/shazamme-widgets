@@ -1,5 +1,5 @@
 /* shazamme-widgets — shazamme-widgets v0.1.0
- * Build 2bf9b9164c26. Registers window.ShazammeWidget["<name>"].
+ * Build ee351b636141. Registers window.ShazammeWidget["<name>"].
  */
 "use strict";
 var __shazWidgetExport = (() => {
@@ -131,8 +131,15 @@ var __shazWidgetExport = (() => {
       return;
     }
     const win = a.ownerDocument.defaultView;
-    const external = /^https?:\/\//i.test(safe) && !!win && new URL(safe).host !== win.location.host;
-    if (external) {
+    let host = "";
+    try {
+      host = /^https?:\/\//i.test(safe) ? new URL(safe).host : "";
+    } catch (e) {
+      a.removeAttribute("href");
+      a.classList.add("is-unlinked");
+      return;
+    }
+    if (host && !!win && host !== win.location.host) {
       a.target = "_blank";
       a.rel = "noopener";
     }

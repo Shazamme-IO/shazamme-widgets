@@ -62,4 +62,11 @@ describe('helpers', () => {
     expect(get('c').rel).toBe('noopener');
     expect(get('d').getAttribute('href')).toBe('#faq');
   });
+
+  it('an address the URL parser rejects loses its href instead of throwing', () => {
+    document.body.innerHTML = '<a id="e" href="https://">x</a>';
+    const a = document.getElementById('e') as HTMLAnchorElement;
+    expect(() => cleanHref(a, safeUrl)).not.toThrow();
+    expect(a.hasAttribute('href')).toBe(false);
+  });
 });
