@@ -1,11 +1,11 @@
 /* Showcase Filter. Copied from the Studio's .filters, .gallery .tile (customer-showcase, website designs) and
    .work-head, .workgrid .work (home portfolio). Filter buttons follow BUTTONS.md (44px, 14px 32px). Links are
    ink with a pink underline, as the Studio's final override sets them. */
-.shm-sf { width: 100%; color: #111111; line-height: 1.6; }
+.shm-sf { width: 100%; color: #151515; line-height: 1.6; }
 .shm-sf *, .shm-sf *::before, .shm-sf *::after { box-sizing: border-box; }
 .shm-sf .shm-sf-empty { margin: 0 0 16px; padding: 12px; border: 1px dashed #999999; font-size: 13px; }
 .shm-sf .shm-sf-head { display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap; margin: 0 0 25px; }
-.shm-sf .shm-sf-intro { margin: 0; font-size: 16px; color: #45454b; }
+.shm-sf .shm-sf-intro { margin: 0; font-size: 16px; line-height: 1.65; color: #111111; }
 .shm-sf .shm-sf-filters { display: flex; flex-direction: column; gap: 10px; }
 .shm-sf .shm-sf-group { display: flex; gap: 8px; flex-wrap: wrap; }
 .shm-sf .shm-sf-filter { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 14px 32px; line-height: 1.2; margin: 0; border: 1px solid #bbbbbb; border-radius: 99px; background-color: #ffffff; color: #111111; font-family: inherit; font-weight: inherit; letter-spacing: inherit; font-size: 12px; cursor: pointer; }
@@ -17,8 +17,8 @@
 .shm-sf .shm-sf-item { margin: 0; min-width: 0; }
 .shm-sf .shm-sf-item::before { content: none; }
 .shm-sf .shm-sf-item[hidden] { display: none; }
-.shm-sf .shm-sf-meta { display: block; font-size: 13px; color: #555555; }
-.shm-sf .shm-sf-name { margin: 0; font-size: 27px; line-height: 1.2; color: inherit; }
+.shm-sf .shm-sf-meta { display: block; font-size: 11px; font-weight: 650; letter-spacing: .15em; text-transform: uppercase; color: #151515; }
+.shm-sf .shm-sf-name { margin: 0; font-size: 27px; line-height: 1.2; letter-spacing: -.025em; color: inherit; }
 .shm-sf .shm-sf-live, .shm-sf .shm-sf-source { color: inherit; text-decoration: underline; text-decoration-color: #F621A4; text-decoration-thickness: 2px; text-underline-offset: 5px; font-weight: 650; }
 .shm-sf .shm-sf-live { font-size: 14px; align-self: start; }
 .shm-sf .shm-sf-live:hover, .shm-sf .shm-sf-source:hover { text-decoration-thickness: 3px; }
@@ -34,12 +34,14 @@
 
 /* Work (home portfolio) */
 .shm-sf[data-style="work"] .shm-sf-grid { grid-template-columns: 1fr 1fr; gap: 35px 30px; }
-.shm-sf[data-style="work"] .shm-sf-item { border-top: 1px solid #cccccc; padding: 18px 0; position: relative; }
+.shm-sf[data-style="work"] .shm-sf-item { border-top: 1px solid #cccccc; padding: 18px 0; position: relative; line-height: normal; }
 .shm-sf[data-style="work"] .shm-sf-pic { height: clamp(190px, 25vw, 350px); max-height: none; margin: 0; object-fit: cover; object-position: top; border-radius: 5px; background: #ffffff; box-shadow: 0 16px 40px #0002; transition: transform .45s ease, box-shadow .45s ease; }
 .shm-sf[data-style="work"] .shm-sf-item:hover .shm-sf-pic { transform: translateY(-4px); box-shadow: 0 20px 50px #0003; }
-.shm-sf[data-style="work"] .shm-sf-meta { font-size: 10px; color: #666666; }
-.shm-sf[data-style="work"] .shm-sf-name { font-size: clamp(24px, 3vw, 42px); margin: 14px 0 4px; letter-spacing: -.045em; }
-.shm-sf[data-style="work"] .shm-sf-live { display: inline-block; margin-top: 12px; font-size: 13px; }
+.shm-sf[data-style="work"] .shm-sf-meta { font-size: 10px; font-weight: 600; letter-spacing: .16em; color: #666666; }
+.shm-sf[data-style="work"] .shm-sf-name { font-size: clamp(24px, 3vw, 42px); margin: 14px 0 4px; letter-spacing: -.025em; }
+.shm-sf[data-style="work"] .shm-sf-live { display: inline-block; margin-top: 12px; font-size: 13px; text-decoration: none; }
+.shm-sf[data-style="work"] .shm-sf-source { text-decoration: none; }
+.shm-sf[data-style="work"] .shm-sf-live:hover, .shm-sf[data-style="work"] .shm-sf-source:hover { text-decoration: underline; text-decoration-color: #F621A4; }
 .shm-sf[data-style="work"] .shm-sf-filters { flex-direction: row; flex-wrap: wrap; gap: 7px 16px; }
 .shm-sf[data-style="work"] .shm-sf-filter { border-color: #b8b8bb; border-radius: 20px; background-color: transparent; }
 .shm-sf[data-style="work"] .shm-sf-filter[aria-pressed="true"] { background-color: #111111; color: #ffffff; border-color: #111111; }

@@ -23,12 +23,12 @@ Build the Design Editor for this widget. Every line is one style a site builder 
 
 **Text and links**
 
-- Market and type line colour | selector: .shm-sf .shm-sf-meta | property: color | default: #555555
-- Market and type line size | selector: .shm-sf .shm-sf-meta | property: font-size | default: 13px
+- Market and type line colour | selector: .shm-sf .shm-sf-meta | property: color | default: #151515
+- Market and type line size | selector: .shm-sf .shm-sf-meta | property: font-size | default: 11px
 - Name colour | selector: .shm-sf .shm-sf-name | property: color | default: #111111
 - Name size | selector: .shm-sf .shm-sf-name | property: font-size | default: 27px
 - Link colour | selector: .shm-sf .shm-sf-live | property: color | default: #111111
 - Link underline colour | selector: .shm-sf .shm-sf-live | property: text-decoration-color | default: #F621A4
 - Link size | selector: .shm-sf .shm-sf-live | property: font-size | default: 14px
 - Source link colour | selector: .shm-sf .shm-sf-source | property: color | default: #666666
-- Intro line colour | selector: .shm-sf .shm-sf-intro | property: color | default: #45454b
+- Intro line colour | selector: .shm-sf .shm-sf-intro | property: color | default: #111111

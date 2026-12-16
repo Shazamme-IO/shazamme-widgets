@@ -13,7 +13,7 @@ Build the Design Editor for this widget. Every line is one style a site builder 
 - Kicker size | selector: .shm-pa .shm-pa-over | property: font-size | default: 12px
 - Heading colour | selector: .shm-pa .shm-pa-head | property: color | default: inherit
 - Heading size | selector: .shm-pa .shm-pa-head | property: font-size | default: clamp(30px, 3.3vw, 49px)
-- Text colour | selector: .shm-pa .shm-pa-text | property: color | default: inherit
+- Text colour | selector: .shm-pa .shm-pa-text | property: color | default: #555555
 - Text size | selector: .shm-pa .shm-pa-text | property: font-size | default: clamp(15px, 1.35vw, 18px)
 - Feature number colour | selector: .shm-pa .sig-feature small | property: color | default: #f621a4
 - Feature title size | selector: .shm-pa .sig-feature h3 | property: font-size | default: 15px

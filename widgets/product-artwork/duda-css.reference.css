@@ -5,6 +5,11 @@
 .shm-pa[data-layout="editorial"] { line-height: normal; }
 .shm-pa *, .shm-pa *::before, .shm-pa *::after { box-sizing: border-box; }
 .shm-pa .shm-pa-art { display: contents; }
+/* Studio base text rules (global p, h3 and the home card paragraph), before the scoped Studio rules. */
+.shm-pa h3, .shm-pa p { margin: 0; }
+.shm-pa p { color: #555555; max-width: 74ch; line-height: 1.65; }
+.shm-pa .editorial-card p { font-size: 15px; line-height: 1.45; color: #45454b; max-width: 420px; margin: 0 auto 14px; }
+.shm-pa .editorial-card.night p { color: #c9c9d1; }
 /* Design Editor hooks: the Studio classes style these; the hooks give the panel stable names. */
 .shm-pa .shm-pa-card { position: relative; }
 .shm-pa .shm-pa-over, .shm-pa .shm-pa-head, .shm-pa .shm-pa-text { overflow-wrap: break-word; }
