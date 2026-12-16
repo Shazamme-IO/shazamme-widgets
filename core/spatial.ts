@@ -11,24 +11,33 @@ const LIFT_RATE = 0.035;
 export function wireSpatial(scene: HTMLElement | null, prefix: string, isPaused: () => boolean): () => void {
   const win = scene?.ownerDocument.defaultView;
   if (!win || !scene) return () => undefined;
-  const set = (rx: number, ry: number, lift: number) => {
+  const setTilt = (rx: number, ry: number) => {
     scene.style.setProperty(`--${prefix}-rx`, `${rx}deg`);
     scene.style.setProperty(`--${prefix}-ry`, `${ry}deg`);
-    scene.style.setProperty(`--${prefix}-lift`, `${lift}px`);
   };
-  const reset = () => [`--${prefix}-rx`, `--${prefix}-ry`, `--${prefix}-lift`].forEach((p) => scene.style.removeProperty(p));
+  let frame = 0;
+  let visible = true;
+  const cancel = () => {
+    if (frame) win.cancelAnimationFrame(frame);
+    frame = 0;
+  };
+  /** Pointer leaves: drop the tilt, keep the scroll lift. */
+  const resetTilt = () => [`--${prefix}-rx`, `--${prefix}-ry`].forEach((p) => scene.style.removeProperty(p));
+  const reset = () => {
+    cancel();
+    resetTilt();
+    scene.style.removeProperty(`--${prefix}-lift`);
+  };
   const move = (e: PointerEvent) => {
-    if (isPaused() || e.pointerType === 'touch' || win.innerWidth < MIN_WIDTH) return;
+    if (!visible || isPaused() || e.pointerType === 'touch' || win.innerWidth < MIN_WIDTH) return;
     const r = scene.getBoundingClientRect();
     if (!r.width || !r.height) return;
-    set((-(e.clientY - r.top - r.height / 2) / r.height) * TILT_X, ((e.clientX - r.left - r.width / 2) / r.width) * TILT_Y, 0);
+    setTilt((-(e.clientY - r.top - r.height / 2) / r.height) * TILT_X, ((e.clientX - r.left - r.width / 2) / r.width) * TILT_Y);
   };
-  let ticking = false;
   const scroll = () => {
-    if (ticking || isPaused() || win.innerWidth < MIN_WIDTH) return;
-    ticking = true;
-    win.requestAnimationFrame(() => {
-      ticking = false;
+    if (frame || !visible || isPaused() || win.innerWidth < MIN_WIDTH) return;
+    frame = win.requestAnimationFrame(() => {
+      frame = 0;
       const r = scene.getBoundingClientRect();
       if (r.bottom > 0 && r.top < win.innerHeight) {
         const lift = Math.max(-LIFT_MAX, Math.min(LIFT_MAX, (win.innerHeight / 2 - r.top - r.height / 2) * LIFT_RATE));
@@ -37,12 +46,21 @@ export function wireSpatial(scene: HTMLElement | null, prefix: string, isPaused:
     });
   };
   scene.addEventListener('pointermove', move);
-  scene.addEventListener('pointerleave', reset);
+  scene.addEventListener('pointerleave', resetTilt);
   win.addEventListener('scroll', scroll, { passive: true });
+  // Offscreen: no tilt or lift work at all.
+  const io = 'IntersectionObserver' in win
+    ? new win.IntersectionObserver((entries) => entries.forEach((e) => {
+        visible = e.isIntersecting;
+        if (!visible) cancel();
+      }))
+    : null;
+  io?.observe(scene);
   return () => {
     scene.removeEventListener('pointermove', move);
-    scene.removeEventListener('pointerleave', reset);
+    scene.removeEventListener('pointerleave', resetTilt);
     win.removeEventListener('scroll', scroll);
+    io?.disconnect();
     reset();
   };
 }

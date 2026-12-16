@@ -104,6 +104,6 @@ export function cleanHref(a: HTMLAnchorElement, isSafe: (v: string) => string): 
   }
   if (host && !!win && host !== win.location.host) {
     a.target = '_blank';
-    a.rel = 'noopener';
+    a.rel = 'noopener noreferrer';
   }
 }

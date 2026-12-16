@@ -1,5 +1,5 @@
 /* shazamme-widgets — shazamme-widgets v0.1.0
- * Build 65fb26d78038. Registers window.ShazammeWidget["<name>"].
+ * Build 888f3a8557d1. Registers window.ShazammeWidget["<name>"].
  */
 "use strict";
 var __shazWidgetExport = (() => {
@@ -120,24 +120,32 @@ var __shazWidgetExport = (() => {
   function wireSpatial(scene, prefix, isPaused) {
     const win = scene == null ? void 0 : scene.ownerDocument.defaultView;
     if (!win || !scene) return () => void 0;
-    const set = (rx, ry, lift) => {
+    const setTilt = (rx, ry) => {
       scene.style.setProperty(`--${prefix}-rx`, `${rx}deg`);
       scene.style.setProperty(`--${prefix}-ry`, `${ry}deg`);
-      scene.style.setProperty(`--${prefix}-lift`, `${lift}px`);
     };
-    const reset = () => [`--${prefix}-rx`, `--${prefix}-ry`, `--${prefix}-lift`].forEach((p) => scene.style.removeProperty(p));
+    let frame = 0;
+    let visible = true;
+    const cancel = () => {
+      if (frame) win.cancelAnimationFrame(frame);
+      frame = 0;
+    };
+    const resetTilt = () => [`--${prefix}-rx`, `--${prefix}-ry`].forEach((p) => scene.style.removeProperty(p));
+    const reset = () => {
+      cancel();
+      resetTilt();
+      scene.style.removeProperty(`--${prefix}-lift`);
+    };
     const move = (e) => {
-      if (isPaused() || e.pointerType === "touch" || win.innerWidth < MIN_WIDTH) return;
+      if (!visible || isPaused() || e.pointerType === "touch" || win.innerWidth < MIN_WIDTH) return;
       const r = scene.getBoundingClientRect();
       if (!r.width || !r.height) return;
-      set(-(e.clientY - r.top - r.height / 2) / r.height * TILT_X, (e.clientX - r.left - r.width / 2) / r.width * TILT_Y, 0);
+      setTilt(-(e.clientY - r.top - r.height / 2) / r.height * TILT_X, (e.clientX - r.left - r.width / 2) / r.width * TILT_Y);
     };
-    let ticking = false;
     const scroll = () => {
-      if (ticking || isPaused() || win.innerWidth < MIN_WIDTH) return;
-      ticking = true;
-      win.requestAnimationFrame(() => {
-        ticking = false;
+      if (frame || !visible || isPaused() || win.innerWidth < MIN_WIDTH) return;
+      frame = win.requestAnimationFrame(() => {
+        frame = 0;
         const r = scene.getBoundingClientRect();
         if (r.bottom > 0 && r.top < win.innerHeight) {
           const lift = Math.max(-LIFT_MAX, Math.min(LIFT_MAX, (win.innerHeight / 2 - r.top - r.height / 2) * LIFT_RATE));
@@ -146,12 +154,18 @@ var __shazWidgetExport = (() => {
       });
     };
     scene.addEventListener("pointermove", move);
-    scene.addEventListener("pointerleave", reset);
+    scene.addEventListener("pointerleave", resetTilt);
     win.addEventListener("scroll", scroll, { passive: true });
+    const io = "IntersectionObserver" in win ? new win.IntersectionObserver((entries) => entries.forEach((e) => {
+      visible = e.isIntersecting;
+      if (!visible) cancel();
+    })) : null;
+    io == null ? void 0 : io.observe(scene);
     return () => {
       scene.removeEventListener("pointermove", move);
-      scene.removeEventListener("pointerleave", reset);
+      scene.removeEventListener("pointerleave", resetTilt);
       win.removeEventListener("scroll", scroll);
+      io == null ? void 0 : io.disconnect();
       reset();
     };
   }
@@ -178,6 +192,7 @@ var __shazWidgetExport = (() => {
   var EDITOR_NOTE = "Studio Hero Visual: add a title or at least one block in the Content editor. VARIANTS.md has the text for every Studio page.";
   var MAX_BARS = 24;
   var teardowns = /* @__PURE__ */ new WeakMap();
+  var originals = /* @__PURE__ */ new WeakMap();
   var uid = 0;
   var part = (b, cls) => {
     var _a;
@@ -202,8 +217,14 @@ var __shazWidgetExport = (() => {
     const id = `shm-hv-sel-${++uid}`;
     block.innerHTML = `<label class="shm-hv-label" for="${id}">${esc(part(block, ".shm-hv-label"))}</label><select class="shm-hv-select" id="${id}">${options.map((o, i) => `<option value="${i}">${esc(o.label)}</option>`).join("")}</select>`;
     const select = block.querySelector("select");
+    let live = resultFor(shell);
+    if (!live) {
+      block.insertAdjacentHTML("beforeend", '<p class="shm-hv-result"></p>');
+      live = block.querySelector(".shm-hv-result");
+    }
+    live == null ? void 0 : live.setAttribute("aria-live", "polite");
     const change = () => {
-      const out = resultFor(shell);
+      const out = live;
       const chosen = options[Number(select.value)];
       if (out && (chosen == null ? void 0 : chosen.result)) out.textContent = chosen.result;
     };
@@ -269,6 +290,9 @@ var __shazWidgetExport = (() => {
     const shell = root == null ? void 0 : root.querySelector(".shm-hv-shell");
     if (!root || !shell) return;
     const s = readSettings((_b = data == null ? void 0 : data.config) != null ? _b : {});
+    const original = originals.get(shell);
+    if (original === void 0) originals.set(shell, shell.innerHTML);
+    else shell.innerHTML = original;
     root.dataset.frame = s.frame;
     root.dataset.theme = s.theme;
     root.dataset.accent = s.accent;

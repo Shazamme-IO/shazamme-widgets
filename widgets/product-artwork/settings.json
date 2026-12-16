@@ -87,6 +87,11 @@
       "default": "/shoutlab-recruitment-marketing-automation"
     },
     {
+      "key": "artLabel",
+      "type": "text",
+      "default": ""
+    },
+    {
       "key": "artTexts",
       "type": "textarea",
       "default": ""

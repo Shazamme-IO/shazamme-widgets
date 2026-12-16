@@ -69,6 +69,18 @@ describe('product-artwork bundle', () => {
     expect(b.getAttribute('aria-pressed')).toBe('true');
   });
 
+  it('an artwork label makes it one labelled image; blank keeps it hidden', async () => {
+    const labelled = await mount(W, { artLabel: 'Campaign workspace and candidate chat' });
+    const art = labelled.querySelector('.atelier-art')!;
+    expect(art.getAttribute('role')).toBe('img');
+    expect(art.getAttribute('aria-label')).toBe('Campaign workspace and candidate chat');
+    expect(art.hasAttribute('aria-hidden')).toBe(false);
+    expect(labelled.querySelector('.shm-pa-art')!.hasAttribute('aria-hidden')).toBe(false);
+    const plain = await mount(W, {});
+    expect(plain.querySelector('.shm-pa-art')!.getAttribute('aria-hidden')).toBe('true');
+    expect(plain.querySelector('.atelier-art')!.getAttribute('role')).toBeNull();
+  });
+
   it('settings.json, the Content Editor prompts and the code read the same keys', () => {
     const top = settingsKeys(W);
     expect(new Set(promptKeys(W))).toEqual(new Set([...top, 'number', 'title']));

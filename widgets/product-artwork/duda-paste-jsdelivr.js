@@ -1,5 +1,5 @@
-// LAST UPDATED: 2026-12-17 09:06 AEDT (v0.1.78)
-// Change: New widget. Product Artwork, the Studio product artworks (CRM mock, 3D chart, ATS orbit, MCP workspace and more) and signature cards, drawn from the Studio markup with every word editable. TypeScript build, no SDK.
+// LAST UPDATED: 2026-12-17 09:21 AEDT (v0.1.78)
+// Change: New widget (review fixes: load-failure fallback finds the real root). Product Artwork, the Studio product artworks (CRM mock, 3D chart, ATS orbit, MCP workspace and more) and signature cards, drawn from the Studio markup with every word editable. TypeScript build, no SDK.
 // ===========================================================================
 // PASTE THIS ENTIRE FILE into the Duda widget's JavaScript tab, replacing the
 // existing widget JS.
@@ -32,7 +32,7 @@
     return loads[BUNDLE];
   }
   function fail(msg) {
-    var r = element.querySelector(".shm-product-artwork"); if (r) r.classList.add("is-ready");
+    var r = element.querySelector(".shm-pa"); if (r) r.classList.add("is-ready");
     console.error("[" + NAME + "] " + msg);
   }
   bundle().then(function () {

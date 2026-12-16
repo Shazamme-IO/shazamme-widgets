@@ -25,7 +25,7 @@
     return loads[BUNDLE];
   }
   function fail(msg) {
-    var r = element.querySelector(".shm-truepink-chrome-art"); if (r) r.classList.add("is-ready");
+    var r = element.querySelector(".shm-tpca"); if (r) r.classList.add("is-ready");
     console.error("[" + NAME + "] " + msg);
   }
   bundle().then(function () {

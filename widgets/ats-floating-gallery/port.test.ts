@@ -17,7 +17,7 @@ describe('ats-floating-gallery bundle', () => {
     expect(links[0].getAttribute('href')).toBe('/integration-partners-workday');
     expect(links[0].target).toBe('');
     expect(links[1].target).toBe('_blank');
-    expect(links[1].rel).toBe('noopener');
+    expect(links[1].rel).toBe('noopener noreferrer');
   });
 
   it('sets the columns per breakpoint and drops tiles with no name', async () => {

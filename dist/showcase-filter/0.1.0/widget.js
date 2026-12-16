@@ -1,5 +1,5 @@
 /* shazamme-widgets — shazamme-widgets v0.1.0
- * Build bf0919a1f0c8. Registers window.ShazammeWidget["<name>"].
+ * Build 2650d72dc88c. Registers window.ShazammeWidget["<name>"].
  */
 "use strict";
 var __shazWidgetExport = (() => {
@@ -83,7 +83,7 @@ var __shazWidgetExport = (() => {
     }
     if (host && !!win && host !== win.location.host) {
       a.target = "_blank";
-      a.rel = "noopener";
+      a.rel = "noopener noreferrer";
     }
   }
 

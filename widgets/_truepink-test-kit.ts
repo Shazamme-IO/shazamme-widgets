@@ -55,3 +55,23 @@ export function designSelectorsMissing(widget: string): string[] {
   const sels = [...design.matchAll(/selector: ([^|]+) \|/g)].map((m) => m[1].trim());
   return sels.filter((sel) => !sel.split(/[\s,]+/).filter(Boolean).every((part) => css.includes(part.replace(/:(hover|focus-visible)$/, ''))));
 }
+
+/** Several copies of a widget on one page, one bundle, each run with its own settings. */
+export function mountMany(widget: string, configs: Ctx[]): { elements: HTMLElement[]; run: (i: number) => void } {
+  const win = window as unknown as Record<string, any>;
+  win.document.body.innerHTML = configs.map((c, i) => `<div id="w${i}">${renderHbs(read(widget, 'content.hbs'), c)}</div>`).join('');
+  delete win.ShazammeWidget;
+  win.eval(bundle(widget).replace('"use strict";', ''));
+  const elements = configs.map((_, i) => win.document.getElementById(`w${i}`) as HTMLElement);
+  const run = (i: number) => win.ShazammeWidget[widget]({ element: elements[i], data: { config: configs[i], inEditor: false } });
+  configs.forEach((_, i) => run(i));
+  return { elements, run };
+}
+
+/** Stub window.matchMedia so prefers-reduced-motion reports `reduce`. Returns a restore function. */
+export function reducedMotion(on: boolean): () => void {
+  const win = window as unknown as { matchMedia?: unknown };
+  const before = win.matchMedia;
+  win.matchMedia = (q: string) => ({ matches: on && q.includes('reduce'), media: q, addEventListener: () => undefined, removeEventListener: () => undefined, addListener: () => undefined, removeListener: () => undefined });
+  return () => { win.matchMedia = before; };
+}

@@ -50,6 +50,8 @@ export function readSettings(c: Record<string, unknown>): Settings {
 const EDITOR_NOTE = 'Studio Hero Visual: add a title or at least one block in the Content editor. VARIANTS.md has the text for every Studio page.';
 const MAX_BARS = 24;
 const teardowns = new WeakMap<HTMLElement, () => void>();
+// The card as the HTML tab rendered it. The builders rewrite blocks in place, so every run starts from this.
+const originals = new WeakMap<HTMLElement, string>();
 let uid = 0;
 
 const part = (b: Element, cls: string) => text(b.querySelector(cls)?.textContent);
@@ -89,8 +91,15 @@ function buildSelect(block: HTMLElement, shell: HTMLElement, stops: Array<() => 
     `<label class="shm-hv-label" for="${id}">${esc(part(block, '.shm-hv-label'))}</label>` +
     `<select class="shm-hv-select" id="${id}">${options.map((o, i) => `<option value="${i}">${esc(o.label)}</option>`).join('')}</select>`;
   const select = block.querySelector('select')!;
+  // The line the picker changes is announced politely; a card with no result line gets one under the picker.
+  let live = resultFor(shell);
+  if (!live) {
+    block.insertAdjacentHTML('beforeend', '<p class="shm-hv-result"></p>');
+    live = block.querySelector<HTMLElement>('.shm-hv-result');
+  }
+  live?.setAttribute('aria-live', 'polite');
   const change = () => {
-    const out = resultFor(shell);
+    const out = live;
     const chosen = options[Number(select.value)];
     if (out && chosen?.result) out.textContent = chosen.result;
   };
@@ -161,6 +170,9 @@ export default function studioHeroVisual({ element, data }: WidgetContext): void
   const shell = root?.querySelector<HTMLElement>('.shm-hv-shell');
   if (!root || !shell) return;
   const s = readSettings(data?.config ?? {});
+  const original = originals.get(shell);
+  if (original === undefined) originals.set(shell, shell.innerHTML);
+  else shell.innerHTML = original;
   root.dataset.frame = s.frame;
   root.dataset.theme = s.theme;
   root.dataset.accent = s.accent;

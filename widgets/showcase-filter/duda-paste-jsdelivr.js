@@ -1,5 +1,5 @@
-// LAST UPDATED: 2026-12-17 09:06 AEDT (v0.1.78)
-// Change: New widget. Showcase Filter, the Studio client website gallery and home portfolio with accessible market and type filters. TypeScript build, no SDK.
+// LAST UPDATED: 2026-12-17 09:21 AEDT (v0.1.78)
+// Change: New widget (review fixes: load-failure fallback finds the real root). Showcase Filter, the Studio client website gallery and home portfolio with accessible market and type filters. TypeScript build, no SDK.
 // ===========================================================================
 // PASTE THIS ENTIRE FILE into the Duda widget's JavaScript tab, replacing the
 // existing widget JS.
@@ -32,7 +32,7 @@
     return loads[BUNDLE];
   }
   function fail(msg) {
-    var r = element.querySelector(".shm-showcase-filter"); if (r) r.classList.add("is-ready");
+    var r = element.querySelector(".shm-sf"); if (r) r.classList.add("is-ready");
     console.error("[" + NAME + "] " + msg);
   }
   bundle().then(function () {

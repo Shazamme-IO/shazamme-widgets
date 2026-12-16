@@ -25,7 +25,7 @@
     return loads[BUNDLE];
   }
   function fail(msg) {
-    var r = element.querySelector(".shm-better-together"); if (r) r.classList.add("is-ready");
+    var r = element.querySelector(".shm-tg"); if (r) r.classList.add("is-ready");
     console.error("[" + NAME + "] " + msg);
   }
   bundle().then(function () {

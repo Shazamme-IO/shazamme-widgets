@@ -1,5 +1,5 @@
-// LAST UPDATED: 2026-12-17 09:06 AEDT (v0.1.78)
-// Change: New widget. Studio Hero Visual, the HTML-drawn Studio hero cards (connector workflow, product workspaces, AI workspace, editorial cards) from one block list, with Pause / Resume. TypeScript build, no SDK.
+// LAST UPDATED: 2026-12-17 09:21 AEDT (v0.1.78)
+// Change: New widget (review fixes: load-failure fallback finds the real root). Studio Hero Visual, the HTML-drawn Studio hero cards (connector workflow, product workspaces, AI workspace, editorial cards) from one block list, with Pause / Resume. TypeScript build, no SDK.
 // ===========================================================================
 // PASTE THIS ENTIRE FILE into the Duda widget's JavaScript tab, replacing the
 // existing widget JS.
@@ -32,7 +32,7 @@
     return loads[BUNDLE];
   }
   function fail(msg) {
-    var r = element.querySelector(".shm-studio-hero-visual"); if (r) r.classList.add("is-ready");
+    var r = element.querySelector(".shm-hv"); if (r) r.classList.add("is-ready");
     console.error("[" + NAME + "] " + msg);
   }
   bundle().then(function () {

@@ -28,6 +28,7 @@ export interface Settings {
   artwork: string;
   layout: (typeof LAYOUTS)[number];
   theme: (typeof THEMES)[number];
+  label: string;
   words: string[];
   image: string;
   hoverTilt: boolean;
@@ -44,6 +45,7 @@ export function readSettings(c: Record<string, unknown>, wordsFromHtml = ''): Se
     artwork: pick(c.artwork, ARTWORK_KEYS, 'crm-workspace'),
     layout: pick(c.layout, LAYOUTS, 'editorial'),
     theme: pick(c.theme, THEMES, 'auto'),
+    label: text(c.artLabel),
     words,
     image: safeUrl(mediaUrl(c.artImage)),
     hoverTilt: flag(c.hoverTilt, true),
@@ -136,6 +138,16 @@ export default function productArtwork({ element, data }: WidgetContext): void {
   root.dataset.layout = s.layout;
 
   slot.innerHTML = artworkHtml(art, s.words, s.image);
+  // A label makes the artwork one image for screen readers; without one it stays decoration, as in the Studio.
+  const drawn = slot.firstElementChild;
+  if (s.label && drawn) {
+    slot.removeAttribute('aria-hidden');
+    drawn.removeAttribute('aria-hidden');
+    drawn.setAttribute('role', 'img');
+    drawn.setAttribute('aria-label', s.label);
+  } else {
+    slot.setAttribute('aria-hidden', 'true');
+  }
   applyLayout(root, art, s);
   root.querySelectorAll<HTMLAnchorElement>('a.shm-pa-link').forEach((a) => cleanHref(a, safeUrl));
 

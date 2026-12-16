@@ -25,7 +25,7 @@
     return loads[BUNDLE];
   }
   function fail(msg) {
-    var r = element.querySelector(".shm-showcase-filter"); if (r) r.classList.add("is-ready");
+    var r = element.querySelector(".shm-sf"); if (r) r.classList.add("is-ready");
     console.error("[" + NAME + "] " + msg);
   }
   bundle().then(function () {

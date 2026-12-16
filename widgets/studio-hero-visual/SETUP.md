@@ -17,6 +17,10 @@ Karen's widget for the HTML-drawn hero cards of the Studio (6 connector pages, 4
 
 Every block prints its text as visible HTML styled by its type (`data-type`); the script only adds the step lines, the grid groups and the three demos (campaign picker, cost calculator, run button). `VARIANTS.md` gives the exact settings for every Studio page, read from the Studio itself. Spatial tilt is `core/spatial.ts`, shared with ATS Floating Gallery. Link fields are plain text addresses (a page path or https://), printed straight into the HTML; the script removes any address that is not http(s), a site path or an #anchor. `port.test.ts` keeps `settings.json`, the prompts and `index.ts` in step, and checks every Design Editor selector exists in the CSS.
 
+## Accessibility: pause control (WCAG 2.2.2)
+
+Keep "Show the pause button" on whenever motion runs for longer than 5 seconds (WCAG 2.2.2 Pause, Stop, Hide). The float, drift, sweep and tilt all loop, so turn the button off only when every motion setting for this placement is off. The widget also starts paused for visitors who ask for reduced motion and pauses itself while offscreen.
+
 ## Shipping a change
 
 1. Edit the TypeScript, then `npm run check` and commit `dist/studio-hero-visual`.

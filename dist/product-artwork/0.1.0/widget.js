@@ -1,5 +1,5 @@
 /* shazamme-widgets — shazamme-widgets v0.1.0
- * Build ee351b636141. Registers window.ShazammeWidget["<name>"].
+ * Build 35c311071936. Registers window.ShazammeWidget["<name>"].
  */
 "use strict";
 var __shazWidgetExport = (() => {
@@ -141,7 +141,7 @@ var __shazWidgetExport = (() => {
     }
     if (host && !!win && host !== win.location.host) {
       a.target = "_blank";
-      a.rel = "noopener";
+      a.rel = "noopener noreferrer";
     }
   }
 
@@ -600,6 +600,7 @@ var __shazWidgetExport = (() => {
       artwork: pick(c.artwork, ARTWORK_KEYS, "crm-workspace"),
       layout: pick(c.layout, LAYOUTS, "editorial"),
       theme: pick(c.theme, THEMES, "auto"),
+      label: text(c.artLabel),
       words,
       image: safeUrl(mediaUrl(c.artImage)),
       hoverTilt: flag(c.hoverTilt, true),
@@ -684,6 +685,15 @@ var __shazWidgetExport = (() => {
     root.dataset.artwork = s.artwork;
     root.dataset.layout = s.layout;
     slot.innerHTML = artworkHtml(art, s.words, s.image);
+    const drawn = slot.firstElementChild;
+    if (s.label && drawn) {
+      slot.removeAttribute("aria-hidden");
+      drawn.removeAttribute("aria-hidden");
+      drawn.setAttribute("role", "img");
+      drawn.setAttribute("aria-label", s.label);
+    } else {
+      slot.setAttribute("aria-hidden", "true");
+    }
     applyLayout(root, art, s);
     root.querySelectorAll("a.shm-pa-link").forEach((a) => cleanHref(a, safeUrl));
     const stops = [];

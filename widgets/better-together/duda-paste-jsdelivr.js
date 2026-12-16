@@ -1,5 +1,5 @@
-// LAST UPDATED: 2026-12-17 09:06 AEDT (v0.1.78)
-// Change: New widget. Better Together, the Studio "Unlock the power of Shazamme." accordion: one pair open at a time with its visual, Pause / Resume button. TypeScript build, no SDK.
+// LAST UPDATED: 2026-12-17 09:21 AEDT (v0.1.78)
+// Change: New widget (review fixes: load-failure fallback finds the real root). Better Together, the Studio "Unlock the power of Shazamme." accordion: one pair open at a time with its visual, Pause / Resume button. TypeScript build, no SDK.
 // ===========================================================================
 // PASTE THIS ENTIRE FILE into the Duda widget's JavaScript tab, replacing the
 // existing widget JS.
@@ -32,7 +32,7 @@
     return loads[BUNDLE];
   }
   function fail(msg) {
-    var r = element.querySelector(".shm-better-together"); if (r) r.classList.add("is-ready");
+    var r = element.querySelector(".shm-tg"); if (r) r.classList.add("is-ready");
     console.error("[" + NAME + "] " + msg);
   }
   bundle().then(function () {

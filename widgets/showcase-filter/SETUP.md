@@ -17,6 +17,10 @@ Karen's widget for the Studio client website gallery (/customer-showcase, websit
 
 Every card, name and link renders in the HTML tab. The script builds two button groups (`role="group"`, `aria-pressed`) from the cards' own markets and types and announces the count in a polite live region after a choice. Nothing moves on its own, so there is no pause button. Link fields are plain text addresses (a page path or https://), printed straight into the HTML; the script removes any address that is not http(s), a site path or an #anchor. `port.test.ts` keeps `settings.json`, the prompts and `index.ts` in step, and checks every Design Editor selector exists in the CSS.
 
+## Accessibility: pause control (WCAG 2.2.2)
+
+Nothing in this widget moves on its own, so it needs no pause button. If a future change adds motion that runs for longer than 5 seconds, it must ship with a Pause / Resume button that stays on (WCAG 2.2.2 Pause, Stop, Hide).
+
 ## Shipping a change
 
 1. Edit the TypeScript, then `npm run check` and commit `dist/showcase-filter`.

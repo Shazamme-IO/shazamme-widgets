@@ -59,7 +59,7 @@ describe('helpers', () => {
     expect(get('b').getAttribute('href')).toBe('/p');
     expect(get('b').target).toBe('');
     expect(get('c').target).toBe('_blank');
-    expect(get('c').rel).toBe('noopener');
+    expect(get('c').rel).toBe('noopener noreferrer');
     expect(get('d').getAttribute('href')).toBe('#faq');
   });
 

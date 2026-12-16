@@ -17,6 +17,10 @@ Karen's widget for the Studio orbit-glass panel of ATS logo tiles, from the Shaz
 
 Tiles render in the HTML tab as real links. Links to another website open in a new tab, as in the Studio. Link fields are plain text addresses (a page path or https://), printed straight into the HTML; the script removes any address that is not http(s), a site path or an #anchor. `port.test.ts` keeps `settings.json`, the prompts and `index.ts` in step, and checks every Design Editor selector exists in the CSS.
 
+## Accessibility: pause control (WCAG 2.2.2)
+
+Keep "Show the pause button" on whenever motion runs for longer than 5 seconds (WCAG 2.2.2 Pause, Stop, Hide). The float, drift, sweep and tilt all loop, so turn the button off only when every motion setting for this placement is off. The widget also starts paused for visitors who ask for reduced motion and pauses itself while offscreen.
+
 ## Shipping a change
 
 1. Edit the TypeScript, then `npm run check` and commit `dist/ats-floating-gallery`.
