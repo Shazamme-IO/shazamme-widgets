@@ -1,0 +1,3 @@
+.shm-pa { --heading-card: clamp(25px, 5.5vw, 34px); }
+.shm-pa .shm-pa-pause { padding: 14px 24px; }
+.shm-pa { overflow-x: clip; }

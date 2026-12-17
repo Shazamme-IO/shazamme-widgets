@@ -1,0 +1,125 @@
+{
+  "_comment": "Every data.config key Product Artwork reads. The artwork is the Studio's own markup (artworks.ts, generated); artTexts replaces its words line by line. Card copy renders in the HTML tab. Colours, radius, font sizes and motion speed are Design Editor keys. VARIANTS.md has the Studio settings for every card.",
+  "widget": "product-artwork",
+  "sdk": false,
+  "fields": [
+    {
+      "key": "artwork",
+      "type": "dropdown",
+      "default": "crm-workspace",
+      "options": [
+        "crm-workspace",
+        "analytics-chart",
+        "websites-photo",
+        "career-photo",
+        "ats-orbit",
+        "mcp-workspace",
+        "chat-phone",
+        "reference-report",
+        "sig-shoutlab-1",
+        "sig-shoutlab-2",
+        "sig-kaboomiq-1",
+        "sig-kaboomiq-2",
+        "sig-refme-1",
+        "sig-refme-2",
+        "sig-chatbots-1",
+        "sig-chatbots-2",
+        "sig-ai-mcp-1",
+        "sig-ai-mcp-2",
+        "sig-integrations-1",
+        "sig-integrations-2",
+        "sig-career-sites-1",
+        "sig-career-sites-2",
+        "sig-websites-1",
+        "sig-websites-2"
+      ]
+    },
+    {
+      "key": "layout",
+      "type": "dropdown",
+      "default": "editorial",
+      "options": [
+        "editorial",
+        "wide",
+        "card",
+        "art"
+      ]
+    },
+    {
+      "key": "theme",
+      "type": "dropdown",
+      "default": "auto",
+      "options": [
+        "auto",
+        "light",
+        "dark"
+      ]
+    },
+    {
+      "key": "over",
+      "type": "text",
+      "default": "Marketing CRM & Automation"
+    },
+    {
+      "key": "heading",
+      "type": "text",
+      "default": "Turn relationships into revenue."
+    },
+    {
+      "key": "text",
+      "type": "textarea",
+      "default": "Reactivate talent, nurture clients and automate campaigns around supported ATS activity."
+    },
+    {
+      "key": "features",
+      "type": "list",
+      "default": [],
+      "help": "Signature layouts only. Item keys: number, title, text."
+    },
+    {
+      "key": "linkLabel",
+      "type": "text",
+      "default": "Explore Marketing CRM & Automation ↗"
+    },
+    {
+      "key": "linkUrl",
+      "type": "text",
+      "default": "/shoutlab-recruitment-marketing-automation"
+    },
+    {
+      "key": "artLabel",
+      "type": "text",
+      "default": ""
+    },
+    {
+      "key": "artTexts",
+      "type": "textarea",
+      "default": ""
+    },
+    {
+      "key": "artImage",
+      "type": "image",
+      "default": ""
+    },
+    {
+      "key": "hoverTilt",
+      "type": "boolean",
+      "default": true
+    },
+    {
+      "key": "showPause",
+      "type": "boolean",
+      "default": true
+    },
+    {
+      "key": "pauseLabel",
+      "type": "text",
+      "default": "Pause motion"
+    },
+    {
+      "key": "resumeLabel",
+      "type": "text",
+      "default": "Resume motion"
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+.shm-ats .shm-ats-grid { --shm-ats-cols: var(--shm-ats-cols-m, 3); --shm-ats-gap: 8px; row-gap: 12px; }
+.shm-ats .shm-ats-cell { flex-basis: calc((100% - (var(--shm-ats-cols) - 1) * 8px) / var(--shm-ats-cols)); }
+.shm-ats .shm-ats-stage { padding: 14px 3px 15px; margin-top: 15px; }
+.shm-ats .shm-ats-ring { inset: 10% 0 15%; }
+.shm-ats .shm-ats-glass { padding: 16px 12px; width: 100%; }
+.shm-ats .shm-ats-logo { max-width: 102px; }
+.shm-ats .shm-ats-name { font-size: 10px; }
+.shm-ats .shm-ats-note { font-size: 10px; }
+.shm-ats .shm-ats-pause { padding: 14px 24px; }
+.shm-ats[data-frame="spatial"] { padding: 8px 0 18px; }
+.shm-ats[data-frame="spatial"] .shm-ats-stage, .shm-ats[data-frame="spatial"] .shm-ats-glass { transform: none; }
+.shm-ats[data-frame="spatial"] .shm-ats-backplate { inset: 3% 5%; border-radius: 12px; }
+.shm-ats { overflow-x: clip; }

@@ -1,0 +1,53 @@
+/* Better Together. Copied from the Studio's together.css, with the atelier frame rules for the two tilted
+   concept panels. Links are ink with a pink underline on #F5F5F7 for contrast (the Studio's final override). */
+.shm-tg { width: 100%; color: #151515; }
+.shm-tg *, .shm-tg *::before, .shm-tg *::after { box-sizing: border-box; }
+.shm-tg .shm-tg-heading { font-size: clamp(31px, 3.65vw, 56px); line-height: 1.1; letter-spacing: -.045em; margin: 0 0 30px; font-weight: 700; color: inherit; }
+.shm-tg .shm-tg-empty { margin: 0; padding: 16px; border: 1px dashed #999; font-size: 14px; }
+.shm-tg .shm-tg-shell { display: grid; grid-template-columns: minmax(0, .83fr) minmax(0, 1.17fr); border-radius: 32px; background-color: #F5F5F7; overflow: hidden; min-height: 570px; align-items: center; }
+.shm-tg .shm-tg-options { padding: 38px 14px 38px 48px; position: relative; z-index: 2; }
+.shm-tg .shm-tg-item { border-bottom: 1px solid #d1d1d6; background: transparent; padding: 0; margin: 0; border-radius: 0; }
+.shm-tg .shm-tg-item:last-child { border-bottom: 0; }
+.shm-tg .shm-tg-summary { font-size: clamp(18px, 2vw, 27px); font-weight: 680; line-height: 1.2; letter-spacing: -.025em; padding: 20px 28px 20px 0; cursor: pointer; list-style: none; position: relative; display: block; color: #151515; }
+.shm-tg .shm-tg-summary::-webkit-details-marker { display: none; }
+.shm-tg .shm-tg-summary::marker { content: ''; }
+.shm-tg .shm-tg-summary::after { content: '\2304'; position: absolute; right: 0; color: #666666; font-size: 24px; line-height: 1; }
+.shm-tg .shm-tg-item[open] .shm-tg-summary::after { content: '\2303'; }
+.shm-tg .shm-tg-summary:focus-visible { outline: 2px solid #F621A4; outline-offset: 4px; border-radius: 4px; }
+.shm-tg .shm-tg-body { color: #45454b; font-size: 16px; line-height: 1.55; margin: 0 0 12px; max-width: 43ch; }
+.shm-tg .shm-tg-links { display: flex; flex-wrap: wrap; gap: 6px 18px; padding-bottom: 19px; }
+.shm-tg .shm-tg-link { font-size: 14px; font-weight: 650; color: #151515; text-decoration: underline; text-decoration-color: #F621A4; text-decoration-thickness: 2px; text-underline-offset: 5px; }
+.shm-tg .shm-tg-link:hover { color: #151515; text-decoration-thickness: 3px; }
+.shm-tg .shm-tg-link:focus-visible { outline: 2px solid #F621A4; outline-offset: 3px; border-radius: 2px; }
+.shm-tg .shm-tg-link.is-unlinked { text-decoration: none; }
+
+.shm-tg .shm-tg-stage { position: relative; height: 510px; min-width: 0; overflow: hidden; perspective: 1100px; }
+.shm-tg .shm-tg-visual { position: absolute; inset: 0; display: none; isolation: isolate; }
+.shm-tg .shm-tg-visual:first-child { display: block; }
+.shm-tg.is-ready .shm-tg-visual { display: none; }
+.shm-tg.is-ready .shm-tg-visual.is-active { display: block; }
+.shm-tg .shm-tg-visual.is-entering { animation: shm-tg-pair-in .55s ease both; }
+.shm-tg .shm-tg-visual[data-stage="dark"] { background: radial-gradient(ellipse at 55% 56%, #28352d 0, #11151b 65%, #191920 100%); border-radius: 26px; margin: 14px; }
+.shm-tg .shm-tg-art { position: absolute; width: 81%; height: 64%; perspective: 1000px; margin: 0; }
+.shm-tg .shm-tg-art[hidden] { display: none; }
+.shm-tg .shm-tg-art-1 { right: 0; top: 6%; transform: rotate(3deg); }
+.shm-tg .shm-tg-art-2 { left: 0; bottom: 6%; width: 63%; height: 55%; transform: rotate(-7deg); z-index: 3; }
+.shm-tg .shm-tg-img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; max-width: none; object-fit: contain; object-position: center bottom; transform: rotateX(var(--shm-tg-rx, 0deg)) rotateY(var(--shm-tg-ry, 0deg)); transition: transform .35s ease-out; }
+.shm-tg .shm-tg-art[data-blend="multiply"] .shm-tg-img { mix-blend-mode: multiply; }
+.shm-tg .shm-tg-caption { position: absolute; bottom: 12px; left: 12px; right: 12px; text-align: center; color: #62626b; font-size: 11px; z-index: 5; }
+.shm-tg .shm-tg-visual[data-stage="dark"] .shm-tg-caption { color: #eeeeee; }
+
+.shm-tg .shm-tg-controls { display: flex; justify-content: flex-end; margin-top: 8px; }
+.shm-tg:not(.is-ready) .shm-tg-pause { visibility: hidden; }
+.shm-tg .shm-tg-pause[hidden] { display: none; }
+.shm-tg .shm-tg-pause { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 14px 32px; line-height: 1.2; margin: 0; border: 0 solid transparent; border-radius: 20px; background-color: transparent; color: #45454b; font-family: inherit; font-weight: inherit; letter-spacing: inherit; font-size: 11px; cursor: pointer; }
+.shm-tg .shm-tg-pause:hover { color: #151515; }
+.shm-tg .shm-tg-pause:focus-visible { outline: 2px solid #F621A4; outline-offset: 2px; }
+
+.shm-tg.is-paused .shm-tg-visual.is-entering { animation: none; }
+.shm-tg.is-paused .shm-tg-img { transform: none; transition: none; }
+@keyframes shm-tg-pair-in { from { opacity: .2; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .shm-tg:not(.is-resumed) .shm-tg-visual.is-entering { animation: none; }
+  .shm-tg:not(.is-resumed) .shm-tg-img { transform: none; transition: none; }
+}

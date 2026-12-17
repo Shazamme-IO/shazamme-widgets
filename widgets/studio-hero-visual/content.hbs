@@ -1,0 +1,20 @@
+<div class="shm-hv" data-shm-hv data-frame="{{frame}}" data-theme="{{theme}}" data-accent="{{accent}}" data-density="{{density}}">
+  <div class="shm-hv-scene">
+    <span class="shm-hv-glow" aria-hidden="true"></span>
+    <span class="shm-hv-ring" aria-hidden="true"></span>
+    <div class="shm-hv-stage">
+      <span class="shm-hv-backplate" aria-hidden="true"></span>
+      <span class="shm-hv-backplate shm-hv-backplate-2" aria-hidden="true"></span>
+      <div class="shm-hv-shell">
+        <div class="shm-hv-top"><span class="shm-hv-toplabel">{{topLabel}}</span><span class="shm-hv-dots" aria-hidden="true">● ● ●</span></div>
+        {{#if title}}<div class="shm-hv-title">{{title}}</div>{{/if}}
+        {{#each blocks}}
+        <div class="shm-hv-block" data-type="{{type}}"><b class="shm-hv-label">{{label}}</b><span class="shm-hv-text">{{text}}</span><span class="shm-hv-extra">{{extra}}</span></div>
+        {{/each}}
+      </div>
+      {{#if chip1Text}}<div class="shm-hv-chip shm-hv-chip-1" aria-hidden="true"><small><i class="shm-hv-dot"></i>{{chip1Label}}</small><b>{{chip1Text}}</b></div>{{/if}}
+      {{#if chip2Text}}<div class="shm-hv-chip shm-hv-chip-2" aria-hidden="true"><small><i class="shm-hv-dot"></i>{{chip2Label}}</small><b>{{chip2Text}}</b></div>{{/if}}
+    </div>
+  </div>
+  <div class="shm-hv-controls"><button type="button" class="shm-hv-pause" aria-pressed="false">{{#if pauseLabel}}{{pauseLabel}}{{else}}Pause motion{{/if}}</button></div>
+</div>

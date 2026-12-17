@@ -1,0 +1,16 @@
+<div class="shm-pa" data-shm-pa data-artwork="{{artwork}}" data-layout="{{layout}}" data-theme="{{theme}}">
+  <div class="shm-pa-frame">
+    <article class="shm-pa-card">
+      <div class="shm-pa-copy">
+        {{#if over}}<span class="shm-pa-over">{{over}}</span>{{/if}}
+        {{#if heading}}<h3 class="shm-pa-head">{{heading}}</h3>{{/if}}
+        {{#if text}}<p class="shm-pa-text">{{text}}</p>{{/if}}
+        <div class="sig-features">{{#each features}}<article class="sig-feature"><small>{{number}}</small><h3>{{title}}</h3><p>{{text}}</p></article>{{/each}}</div>
+        {{#if linkLabel}}<a class="shm-pa-link block-link" href="{{linkUrl}}">{{linkLabel}}</a>{{/if}}
+      </div>
+      <div class="shm-pa-art" aria-hidden="true"></div>
+    </article>
+  </div>
+  <div class="shm-pa-words" hidden>{{artTexts}}</div>
+  <div class="shm-pa-controls"><button type="button" class="shm-pa-pause" aria-pressed="false">{{#if pauseLabel}}{{pauseLabel}}{{else}}Pause motion{{/if}}</button></div>
+</div>

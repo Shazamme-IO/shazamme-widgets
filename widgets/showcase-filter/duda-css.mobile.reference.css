@@ -1,0 +1,5 @@
+.shm-sf .shm-sf-grid, .shm-sf[data-style="work"] .shm-sf-grid { grid-template-columns: 1fr 1fr; gap: 16px; }
+.shm-sf[data-style="work"] .shm-sf-grid { grid-template-columns: 1fr; gap: 22px; }
+.shm-sf[data-style="work"] .shm-sf-pic { height: 230px; }
+.shm-sf .shm-sf-filter { padding: 14px 24px; }
+@media (max-width: 520px) { .shm-sf .shm-sf-grid { grid-template-columns: 1fr; } }

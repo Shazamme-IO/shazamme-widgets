@@ -1,0 +1,43 @@
+/* TruePink Chrome Art. Copied from the Studio's .floating-chrome, chrome-drift and chrome-shine (duda-finish.css).
+   The sweep is a real element (.shm-tpca-shine), not ::after, so the Design Editor can set its speed and strength. */
+.shm-tpca { position: relative; width: 100%; }
+.shm-tpca *, .shm-tpca *::before, .shm-tpca *::after { box-sizing: border-box; }
+.shm-tpca .shm-tpca-frame { width: 100%; max-width: 880px; margin: 0 auto; }
+.shm-tpca .shm-tpca-art { position: relative; isolation: isolate; display: block; width: 100%; overflow: visible; animation: shm-tpca-drift 7.5s ease-in-out infinite; }
+.shm-tpca .shm-tpca-img { display: block; width: 100%; height: auto; object-fit: contain; background: transparent; border: 0; border-radius: 0; box-shadow: none; filter: none; }
+.shm-tpca .shm-tpca-shine {
+  position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(112deg, transparent 38%, rgba(233, 241, 255, .12) 47%, rgba(255, 255, 255, .6) 50%, rgba(246, 33, 164, .10) 54%, transparent 63%);
+  background-size: 260% 100%; background-position: 130% center;
+  -webkit-mask-image: var(--shm-tpca-mask); mask-image: var(--shm-tpca-mask);
+  -webkit-mask-size: 100% 100%; mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+  mix-blend-mode: screen; opacity: .35;
+  animation: shm-tpca-shine 9s ease-in-out infinite;
+}
+/* No mask until the script has set it, or the band would show as a rectangle. */
+.shm-tpca:not(.is-ready) .shm-tpca-shine, .shm-tpca.no-sweep .shm-tpca-shine { display: none; }
+.shm-tpca.no-drift .shm-tpca-art { animation: none; }
+.shm-tpca.is-paused .shm-tpca-art, .shm-tpca.is-paused .shm-tpca-shine,
+.shm-tpca.is-offscreen .shm-tpca-art, .shm-tpca.is-offscreen .shm-tpca-shine { animation-play-state: paused; }
+
+.shm-tpca .shm-tpca-controls { display: flex; justify-content: flex-end; }
+.shm-tpca:not(.is-ready) .shm-tpca-pause { visibility: hidden; }
+.shm-tpca .shm-tpca-pause[hidden] { display: none; }
+.shm-tpca .shm-tpca-pause {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 44px; padding: 14px 32px; line-height: 1.2;
+  margin: 0; border: 0 solid transparent; border-radius: 20px;
+  background-color: transparent; color: #bcbcc0;
+  font-family: inherit; font-weight: inherit; letter-spacing: inherit; font-size: 10px; cursor: pointer;
+}
+.shm-tpca .shm-tpca-pause:hover { color: #ffffff; }
+.shm-tpca .shm-tpca-pause:focus-visible { outline: 2px solid #F621A4; outline-offset: 2px; }
+
+@keyframes shm-tpca-drift { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
+@keyframes shm-tpca-shine { 0%, 18% { background-position: 130% center; } 68%, 100% { background-position: -35% center; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .shm-tpca:not(.is-resumed) .shm-tpca-art, .shm-tpca:not(.is-resumed) .shm-tpca-shine { animation: none; transform: none; }
+  .shm-tpca:not(.is-resumed) .shm-tpca-shine { opacity: 0; }
+}

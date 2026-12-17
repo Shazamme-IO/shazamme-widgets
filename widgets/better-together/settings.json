@@ -1,0 +1,14 @@
+{
+  "_comment": "Every data.config key Better Together reads. The Content Editor is built from duda-ai-prompt-1-items.md and duda-ai-prompt-2-options.md; port.test.ts keeps this file, those prompts and index.ts in step. Colours, radius, font sizes, tilt angles and motion speed are Design Editor keys.",
+  "widget": "better-together",
+  "sdk": false,
+  "fields": [
+    { "key": "items", "type": "list", "default": [], "help": "One item per pair. Item keys: title, body, link1Label, link1Url, link2Label, link2Url, image1, image1Alt, image1Blend, image2, image2Alt, image2Blend, caption, stage." },
+    { "key": "heading", "type": "text", "default": "" },
+    { "key": "openFirst", "type": "boolean", "default": true },
+    { "key": "hoverTilt", "type": "boolean", "default": true },
+    { "key": "showPause", "type": "boolean", "default": true },
+    { "key": "pauseLabel", "type": "text", "default": "Pause motion" },
+    { "key": "resumeLabel", "type": "text", "default": "Resume motion" }
+  ]
+}
