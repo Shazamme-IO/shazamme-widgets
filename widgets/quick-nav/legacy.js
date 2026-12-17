@@ -18,7 +18,45 @@ const Path = {
 
 const NAV = '.uqlMainContainer';
 
+const LIFTED = 'data-uql-lifted';
+const LIFT_Z = '100';
+
+const lowerNav = () => {
+    document.querySelectorAll(`[${LIFTED}]`).forEach((el) => {
+        el.style.zIndex = el.getAttribute(LIFTED);
+        el.removeAttribute(LIFTED);
+    });
+};
+
+// The hamburger drawer is a stack of sections, each its own stacking context, so the dropdown (z-index 99)
+// can only sit above its own section: the sections drawn after it cover the lower part of the dropdown and
+// swallow the tap on Signout. When that happens, raise the dropdown's positioned ancestors until it closes.
+const isCovered = (menu) => {
+    const link = menu.querySelector('.uqlSignOut') || menu;
+    const box = link.getBoundingClientRect();
+
+    if (!box.width || !box.height) return false;
+
+    const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+
+    return !!hit && !menu.contains(hit);
+};
+
+const liftNav = (menu) => {
+    let el = menu.parentElement;
+
+    while (el && el !== document.body) {
+        if (!el.hasAttribute(LIFTED) && getComputedStyle(el).position !== 'static') {
+            el.setAttribute(LIFTED, el.style.zIndex);
+            el.style.zIndex = LIFT_Z;
+        }
+
+        el = el.parentElement;
+    }
+};
+
 const showSignedOut = ($root) => {
+    lowerNav();
     $root.find('.uqlItem,.uqlDivider').removeClass('uqlHideLink');
     $root.find('.uqlControlLinks').addClass('uqlHideLink');
     $root.find('.uqlLoggedInItemsContainer').addClass('uqlHideLink');
@@ -51,7 +89,10 @@ const bindNavClicks = () => {
         if (profile) {
             const copy = current.$(profile).closest(NAV);
 
-            (copy.length ? copy : current.$(document)).find('.uqlLoggedInItemsContainer').toggleClass('uqlHideLink');
+            const menus = (copy.length ? copy : current.$(document)).find('.uqlLoggedInItemsContainer').toggleClass('uqlHideLink');
+
+            lowerNav();
+            menus.not('.uqlHideLink').each((_, menu) => isCovered(menu) && liftNav(menu));
 
             return;
         }
