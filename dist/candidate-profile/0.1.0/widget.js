@@ -1,5 +1,5 @@
 /* shazamme-widgets — shazamme-widgets v0.1.0
- * Build bbb672a4fb58. Registers window.ShazammeWidget["<name>"].
+ * Build c238fdbf8567. Registers window.ShazammeWidget["<name>"].
  */
 
 var __shazWidgetExport = (() => {
@@ -117,6 +117,9 @@ var __shazWidgetExport = (() => {
     const Message = {
       loginShow: "login-dialog-show"
     };
+    const isAlertOn = (v) => v === true || v === 1 || v === "1" || String(v).toLowerCase() === "true";
+    const attrEscape = (v) => String(v).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    const pendingAlerts = /* @__PURE__ */ new Set();
     const maxUploadSize = (parseInt(data.config.maxUploadSize) || 10) * 1024 * 1024;
     function ShApi() {
       this.getSiteID = () => {
@@ -296,6 +299,7 @@ var __shazWidgetExport = (() => {
         `;
       };
       this.alertEl = (a) => {
+        const toggleLabel = attrEscape(data.config.AlertEmailsLabel || "Send email alerts");
         let m = JSON.parse(a.meta || "{}");
         let query = [];
         let push = (f, v) => {
@@ -329,7 +333,7 @@ var __shazWidgetExport = (() => {
 
             <div class="section-icons">
                 <i class="far fa-edit" data-rel="button-edit"></i>
-                <i class="far ${a.isNeedAlert ? "fa-check-square" : ""} data-rel="button-edit"></i>
+                <i class="far ${isAlertOn(a.isNeedAlert) ? "fa-check-square" : "fa-square"}" data-rel="button-toggle" role="checkbox" aria-checked="${isAlertOn(a.isNeedAlert)}" aria-label="${toggleLabel}" title="${toggleLabel}" tabindex="0"></i>
                 <i class="far fa-trash-alt" data-rel="button-delete"></i>
             </div>
         </article>
@@ -972,7 +976,7 @@ var __shazWidgetExport = (() => {
               let alert2 = itemsOf(alerts).find((i2) => i2.candidateSearchID == item.attr("data-id"));
               shApi.deleteJobAlert(item.attr("data-id")).then((r) => {
                 if (r.status) {
-                  item.remove();
+                  ux.el.find(`[data-rel=item-job-alert][data-id="${item.attr("data-id")}"]`).remove();
                 }
               });
             });
@@ -982,11 +986,39 @@ var __shazWidgetExport = (() => {
               localStorage.createAlert = JSON.stringify(alert2);
               window.location = ux.buildHref(Path.jobAlerts);
             });
-            ux.el.find("[data-rel=item-job-alert]").on("change", "input[type=checkbox]", function() {
-              let item = $(this).parents("[data-rel=item-job-alert]");
-              let alert2 = itemsOf(alerts).find((i2) => i2.candidateSearchID == item.attr("data-id"));
-              alert2.isNeedAlert = $(this).is(":checked");
-              shApi.updateAlert(alert2).then();
+            const paintAlert = (id, on) => {
+              ux.el.find(`[data-rel=item-job-alert][data-id="${id}"]`).each(function() {
+                $(this).find("[data-rel=button-toggle]").toggleClass("fa-check-square", on).toggleClass("fa-square", !on).attr("aria-checked", String(on));
+              });
+            };
+            const setAlert = (id) => {
+              let entry = itemsOf(alerts).find((i2) => i2.candidateSearchID == id);
+              if (!entry || pendingAlerts.has(id)) {
+                return;
+              }
+              const original = entry.isNeedAlert;
+              const previous = isAlertOn(original);
+              const next = !previous;
+              entry.isNeedAlert = next;
+              paintAlert(id, next);
+              pendingAlerts.add(id);
+              shApi.updateAlert({ ...entry, candidateID: entry.candidateID || cid, isNeedAlert: next }).then((r) => {
+                if (!(r == null ? void 0 : r.status)) {
+                  throw new Error("Edit Job Alerts refused");
+                }
+              }).catch((e) => {
+                console.error("Job alert on/off was not saved", id, e);
+                entry.isNeedAlert = original;
+                paintAlert(id, previous);
+              }).finally(() => pendingAlerts.delete(id));
+            };
+            ux.el.find("[data-rel=item-job-alert]").on("click", "[data-rel=button-toggle]", function() {
+              setAlert($(this).parents("[data-rel=item-job-alert]").attr("data-id"));
+            }).on("keydown", "[data-rel=button-toggle]", function(e) {
+              if (e.key === " " || e.key === "Enter") {
+                e.preventDefault();
+                setAlert($(this).parents("[data-rel=item-job-alert]").attr("data-id"));
+              }
             });
           })
         )
