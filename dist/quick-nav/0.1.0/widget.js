@@ -1,5 +1,5 @@
 /* shazamme-widgets — shazamme-widgets v0.1.0
- * Build 416dd99601e2. Registers window.ShazammeWidget["<name>"].
+ * Build 7fd39ab3edf6. Registers window.ShazammeWidget["<name>"].
  */
 
 var __shazWidgetExport = (() => {
@@ -83,7 +83,33 @@ var __shazWidgetExport = (() => {
       register: linkHref(data.config.registerURL) || "/register"
     };
     const NAV = ".uqlMainContainer";
+    const LIFTED = "data-uql-lifted";
+    const LIFT_Z = "100";
+    const lowerNav = () => {
+      document.querySelectorAll(`[${LIFTED}]`).forEach((el) => {
+        el.style.zIndex = el.getAttribute(LIFTED);
+        el.removeAttribute(LIFTED);
+      });
+    };
+    const isCovered = (menu) => {
+      const link = menu.querySelector(".uqlSignOut") || menu;
+      const box = link.getBoundingClientRect();
+      if (!box.width || !box.height) return false;
+      const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+      return !!hit && !menu.contains(hit);
+    };
+    const liftNav = (menu) => {
+      let el = menu.parentElement;
+      while (el && el !== document.body) {
+        if (!el.hasAttribute(LIFTED) && getComputedStyle(el).position !== "static") {
+          el.setAttribute(LIFTED, el.style.zIndex);
+          el.style.zIndex = LIFT_Z;
+        }
+        el = el.parentElement;
+      }
+    };
     const showSignedOut = ($root) => {
+      lowerNav();
       $root.find(".uqlItem,.uqlDivider").removeClass("uqlHideLink");
       $root.find(".uqlControlLinks").addClass("uqlHideLink");
       $root.find(".uqlLoggedInItemsContainer").addClass("uqlHideLink");
@@ -104,7 +130,9 @@ var __shazWidgetExport = (() => {
         const profile = target.closest(".uqlProfileContainer");
         if (profile) {
           const copy = current.$(profile).closest(NAV);
-          (copy.length ? copy : current.$(document)).find(".uqlLoggedInItemsContainer").toggleClass("uqlHideLink");
+          const menus = (copy.length ? copy : current.$(document)).find(".uqlLoggedInItemsContainer").toggleClass("uqlHideLink");
+          lowerNav();
+          menus.not(".uqlHideLink").each((_, menu) => isCovered(menu) && liftNav(menu));
           return;
         }
         if (target.closest(".uqlLoginBtn") && current.shazamme.bag("login-dialog-ready")) {

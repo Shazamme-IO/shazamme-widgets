@@ -314,6 +314,73 @@ describe('quick-nav port', () => {
       expect(copy.find('.uqlLoggedInItemsContainer').hasClass('uqlHideLink')).toBe(true);
     });
 
+    // The hamburger drawer is a stack of sections that are each a stacking context, so sections drawn
+    // after the one holding the dropdown cover its lower part and swallow the tap on Signout.
+    describe('dropdown covered by a later drawer section', () => {
+      function coverDropdown(win: Win, copy: any, covered: () => boolean) {
+        const section = win.document.createElement('div');
+        section.id = 'later-section';
+        win.document.body.appendChild(section);
+
+        const signOut = copy.find('.uqlSignOut')[0] as HTMLElement;
+        signOut.getBoundingClientRect = () => ({ left: 10, top: 20, width: 100, height: 20 }) as DOMRect;
+        win.document.elementFromPoint = () => (covered() ? section : signOut);
+
+        copy.css('position', 'relative');
+        copy.parent().css('position', 'relative');
+      }
+
+      it('raises the copy above the later section while the dropdown is open and restores it on close', async () => {
+        const { win } = await mount(SIGNED_IN);
+        const copy = addMenuCopy(win);
+        coverDropdown(win, copy, () => true);
+
+        copy.find('.uqlProfileContainer')[0].click();
+
+        expect((copy[0] as HTMLElement).style.zIndex).toBe('100');
+
+        copy.find('.uqlProfileContainer')[0].click();
+
+        expect((copy[0] as HTMLElement).style.zIndex).toBe('');
+        expect(copy[0].hasAttribute('data-uql-lifted')).toBe(false);
+      });
+
+      it('restores the original z-index when it had one', async () => {
+        const { win } = await mount(SIGNED_IN);
+        const copy = addMenuCopy(win);
+        coverDropdown(win, copy, () => true);
+        (copy[0] as HTMLElement).style.zIndex = '5';
+
+        copy.find('.uqlProfileContainer')[0].click();
+        copy.find('.uqlProfileContainer')[0].click();
+
+        expect((copy[0] as HTMLElement).style.zIndex).toBe('5');
+      });
+
+      it('leaves the layering alone when the dropdown is not covered', async () => {
+        const { win } = await mount(SIGNED_IN);
+        const copy = addMenuCopy(win);
+        coverDropdown(win, copy, () => false);
+
+        copy.find('.uqlProfileContainer')[0].click();
+
+        expect((copy[0] as HTMLElement).style.zIndex).toBe('');
+        expect(copy[0].hasAttribute('data-uql-lifted')).toBe(false);
+      });
+
+      it('restores the layering when the visitor signs out', async () => {
+        const { win } = await mount(SIGNED_IN);
+        const copy = addMenuCopy(win);
+        coverDropdown(win, copy, () => true);
+
+        copy.find('.uqlProfileContainer')[0].click();
+        copy.find('.uqlSignOut')[0].click();
+
+        await vi.waitFor(() => expect(copy[0].hasAttribute('data-uql-lifted')).toBe(false));
+        expect((copy[0] as HTMLElement).style.zIndex).toBe('');
+      });
+    });
+
     it('opens the login dialog from a copy once the dialog is ready', async () => {
       const { win, w } = await mount(null, { loginURL: { href: '/login' }, loginDialogTitle: 'Welcome back' });
       const copy = addMenuCopy(win);
