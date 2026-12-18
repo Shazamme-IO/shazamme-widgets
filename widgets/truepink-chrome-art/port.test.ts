@@ -65,4 +65,10 @@ describe('truepink-chrome-art bundle', () => {
     expect(new Set(codeKeys(W))).toEqual(new Set(settingsKeys(W)));
     expect(designSelectorsMissing(W)).toEqual([]);
   });
+  it('an empty maximum width falls back to 880px, never max-width:px', async () => {
+    const el = await mount(W, { maxWidth: '' });
+    expect(el.querySelector<HTMLElement>('.shm-tpca-frame')!.getAttribute('style')).not.toContain('max-width:px');
+    expect(el.querySelector<HTMLElement>('.shm-tpca-frame')!.style.maxWidth).toBe('880px');
+  });
+
 });

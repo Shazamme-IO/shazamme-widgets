@@ -7,7 +7,7 @@
   <ul class="shm-sf-grid" role="list">
     {{#each items}}
     <li class="shm-sf-item" data-market="{{market}}" data-type="{{type}}">
-      {{#if image}}<a class="shm-sf-picwrap" href="{{link}}" tabindex="-1" aria-hidden="true"><img class="shm-sf-pic" src="{{image}}" alt="" width="640" height="360" loading="lazy" decoding="async"></a>{{/if}}
+      {{#if image}}{{#if link}}<a class="shm-sf-picwrap" href="{{link}}" tabindex="-1" aria-hidden="true">{{else}}<span class="shm-sf-picwrap" aria-hidden="true">{{/if}}<img class="shm-sf-pic" src="{{image}}" alt="" width="640" height="360" loading="lazy" decoding="async">{{#if link}}</a>{{else}}</span>{{/if}}{{/if}}
       <small class="shm-sf-meta"><span class="shm-sf-market">{{market}}</span> / <span class="shm-sf-type">{{type}}</span></small>
       <h3 class="shm-sf-name">{{name}}</h3>
       {{#if link}}<a class="shm-sf-live" href="{{link}}">{{#if linkLabel}}{{linkLabel}}{{else}}Explore live website ↗{{/if}}</a>{{/if}}

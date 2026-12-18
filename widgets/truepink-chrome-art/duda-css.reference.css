@@ -28,10 +28,10 @@
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   min-height: 44px; padding: 14px 32px; line-height: 1.2;
   margin: 0; border: 0 solid transparent; border-radius: 20px;
-  background-color: transparent; color: #bcbcc0;
-  font-family: inherit; font-weight: inherit; letter-spacing: inherit; font-size: 10px; cursor: pointer;
+  background-color: transparent; color: inherit;
+  font-family: inherit; font-weight: inherit; letter-spacing: inherit; font-size: 11px; cursor: pointer;
 }
-.shm-tpca .shm-tpca-pause:hover { color: #ffffff; }
+.shm-tpca .shm-tpca-pause:hover { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
 .shm-tpca .shm-tpca-pause:focus-visible { outline: 2px solid #F621A4; outline-offset: 2px; }
 
 @keyframes shm-tpca-drift { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }

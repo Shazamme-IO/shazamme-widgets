@@ -25,8 +25,8 @@
 .shm-ats .shm-ats-controls { display: flex; justify-content: flex-end; }
 .shm-ats:not(.is-ready) .shm-ats-pause { visibility: hidden; }
 .shm-ats .shm-ats-pause[hidden] { display: none; }
-.shm-ats .shm-ats-pause { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 14px 32px; line-height: 1.2; margin: 0; border: 0 solid transparent; border-radius: 20px; background-color: transparent; color: #bcbcc0; font-family: inherit; font-weight: inherit; letter-spacing: inherit; font-size: 11px; cursor: pointer; }
-.shm-ats .shm-ats-pause:hover { color: #ffffff; }
+.shm-ats .shm-ats-pause { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 14px 32px; line-height: 1.2; margin: 0; border: 0 solid transparent; border-radius: 20px; background-color: transparent; color: inherit; font-family: inherit; font-weight: inherit; letter-spacing: inherit; font-size: 11px; cursor: pointer; }
+.shm-ats .shm-ats-pause:hover { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
 .shm-ats .shm-ats-pause:focus-visible { outline: 2px solid #F621A4; outline-offset: 2px; }
 
 .shm-ats.no-float .shm-ats-glass { animation: none; }

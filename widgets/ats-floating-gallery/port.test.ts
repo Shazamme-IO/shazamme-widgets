@@ -67,4 +67,11 @@ describe('ats-floating-gallery spatial frame (/integrations hero)', () => {
     expect(el.querySelectorAll('.shm-ats-backplate')).toHaveLength(2);
     expect(el.querySelector<HTMLButtonElement>('.shm-ats-pause')!.hidden).toBe(false);
   });
+  it('a tile without a link renders as plain text, never href=""', async () => {
+    const el = await mount(W, { tiles: [{ logo: 'https://cdn.test/a.webp', name: 'NoLink' }, { logo: 'https://cdn.test/b.webp', name: 'Linked', link: '/x' }] });
+    expect(el.innerHTML).not.toContain('href=""');
+    expect(el.querySelectorAll('a.shm-ats-tile')).toHaveLength(1);
+    expect(el.querySelector('span.shm-ats-tile .shm-ats-name')!.textContent).toBe('NoLink');
+  });
+
 });

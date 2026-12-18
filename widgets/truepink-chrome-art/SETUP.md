@@ -14,7 +14,7 @@ Karen's widget for the Shazamme 2027 Studio chrome ribbon (home hero and closing
 | Duda AI (1 of 2) | `duda-ai-prompt-1-content.md` |
 | Duda AI (2 of 2) | `duda-ai-prompt-2-design.md` |
 
-The image is in the HTML tab (it is the hero LCP, eager, with width and height). The sweep mask needs the image host to send CORS headers; irp.cdn-website.com sends `access-control-allow-origin: *`. Link fields are plain text addresses (a page path or https://), printed straight into the HTML; the script removes any address that is not http(s), a site path or an #anchor. `port.test.ts` keeps `settings.json`, the prompts and `index.ts` in step, and checks every Design Editor selector exists in the CSS.
+The image is in the HTML tab (it is the hero LCP, eager, with width and height). The fallback image (`https://irp.cdn-website.com/aa27d590/dms3rep/multi/ribbon-floating.webp`, 711 x 275) is the Shazamme 2027 site's own ribbon: on any other site, set Artwork image, Image width and Image height. An empty Maximum width falls back to 880px. The sweep mask needs the image host to send CORS headers; irp.cdn-website.com sends `access-control-allow-origin: *`. Link fields are plain text addresses (a page path or https://), printed straight into the HTML; the script removes any address that is not http(s), a site path or an #anchor. `port.test.ts` keeps `settings.json`, the prompts and `index.ts` in step, and checks every Design Editor selector exists in the CSS.
 
 ## Accessibility: pause control (WCAG 2.2.2)
 

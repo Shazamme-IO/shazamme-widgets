@@ -10,7 +10,7 @@
       {{#if lead}}<p class="shm-ats-lead">{{lead}}</p>{{/if}}
       <ul class="shm-ats-grid" role="list">
         {{#each tiles}}
-        <li class="shm-ats-cell"><a class="shm-ats-tile" href="{{link}}"><img class="shm-ats-logo" src="{{logo}}" alt="" width="156" height="132" loading="lazy" decoding="async"><span class="shm-ats-name">{{name}}</span></a></li>
+        <li class="shm-ats-cell">{{#if link}}<a class="shm-ats-tile" href="{{link}}">{{else}}<span class="shm-ats-tile">{{/if}}<img class="shm-ats-logo" src="{{logo}}" alt="" width="156" height="132" loading="lazy" decoding="async"><span class="shm-ats-name">{{name}}</span>{{#if link}}</a>{{else}}</span>{{/if}}</li>
         {{/each}}
       </ul>
       {{#if note}}<p class="shm-ats-note">{{note}}</p>{{/if}}
