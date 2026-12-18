@@ -361,3 +361,5 @@
 .shm-pa .sig-canvas strong { overflow-wrap: normal; word-break: normal; }
 @media (max-width: 380px) { .shm-pa .sig-canvas strong { font-size: 20px; } }
 @media (max-width: 480px) { .shm-pa[data-layout="art"] .atelier-integrations .atelier-art { margin-bottom: 42px; } .shm-pa[data-layout="art"] .atelier-integrations .atelier-art .art-credit { bottom: -38px; } }
+/* Iris v26 (19 Dec 2026): on phones the scenes that start low in their box (chat phone, MCP, ATS orbit) sit higher, so every scene starts close under the card button. */
+@media (max-width: 480px) { .shm-pa[data-layout="art"] .atelier-agents .atelier-art .scene { top: -26px; bottom: 26px; } .shm-pa[data-layout="art"] .atelier-mcp .atelier-art .scene { top: -14px; bottom: 14px; } .shm-pa[data-layout="art"] .atelier-integrations .atelier-art .scene { top: -10px; bottom: 10px; } }
