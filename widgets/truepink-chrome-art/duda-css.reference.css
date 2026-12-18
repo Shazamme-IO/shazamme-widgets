@@ -41,3 +41,6 @@
   .shm-tpca:not(.is-resumed) .shm-tpca-art, .shm-tpca:not(.is-resumed) .shm-tpca-shine { animation: none; transform: none; }
   .shm-tpca:not(.is-resumed) .shm-tpca-shine { opacity: 0; }
 }
+
+/* Quinn v08 (19 Dec 2026): M3 the artwork fades out at its edges, so a ribbon that reaches the image edge is never cut square and the faint haze never reads as a box. */
+.shm-tpca .shm-tpca-art { background: transparent; -webkit-mask-image: linear-gradient(to right, transparent 0, #000 7%, #000 70%, transparent 100%), linear-gradient(to bottom, transparent 0, #000 12%, #000 90%, transparent 100%); -webkit-mask-composite: source-in; mask-image: linear-gradient(to right, transparent 0, #000 7%, #000 70%, transparent 100%), linear-gradient(to bottom, transparent 0, #000 12%, #000 90%, transparent 100%); mask-composite: intersect; }

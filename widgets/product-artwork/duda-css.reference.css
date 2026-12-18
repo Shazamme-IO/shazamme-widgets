@@ -354,3 +354,10 @@
 @media (max-width: 760px) { .shm-pa .sig-panel.sig-wide .atelier-art { height: 340px; min-height: 340px; } .shm-pa .sig-panel.sig-wide .atelier-art .scene { bottom: 56px; } }
 /* R2: the channels artwork's tiles shrink and spread out at 1000px and below so they never cover "One audience." */
 @media (max-width: 1000px) { .shm-pa .sig-channel { width: 66px; height: 66px; border-radius: 18px; gap: 2px; } .shm-pa .sig-channel span { font-size: 19px; } .shm-pa .sig-channel-core { font-size: 18px; } .shm-pa .sig-channel.c1 { left: 6%; top: 10%; } .shm-pa .sig-channel.c2 { right: 6%; top: 8%; } .shm-pa .sig-channel.c3 { left: 8%; bottom: 8%; } .shm-pa .sig-channel.c4 { right: 8%; bottom: 6%; } }
+
+/* Quinn v08 (19 Dec 2026): M2 wide panels keep the artwork in its own column, the photo fading out at its edges; M5 the canvas heading and the orbit caption fit at 320. */
+.shm-pa .sig-panel.sig-wide .atelier-art { overflow: hidden; }
+.shm-pa .sig-panel.sig-wide .atelier-art .art-photo { -webkit-mask-image: linear-gradient(to right, transparent 0, #000 12%, #000 90%, transparent 100%), linear-gradient(to bottom, transparent 0, #000 12%, #000 86%, transparent 100%); -webkit-mask-composite: source-in; mask-image: linear-gradient(to right, transparent 0, #000 12%, #000 90%, transparent 100%), linear-gradient(to bottom, transparent 0, #000 12%, #000 86%, transparent 100%); mask-composite: intersect; }
+.shm-pa .sig-canvas strong { overflow-wrap: normal; word-break: normal; }
+@media (max-width: 380px) { .shm-pa .sig-canvas strong { font-size: 20px; } }
+@media (max-width: 480px) { .shm-pa[data-layout="art"] .atelier-integrations .atelier-art { margin-bottom: 42px; } .shm-pa[data-layout="art"] .atelier-integrations .atelier-art .art-credit { bottom: -38px; } }
