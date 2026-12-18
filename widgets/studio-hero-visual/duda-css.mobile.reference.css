@@ -1,4 +1,4 @@
-.shm-hv .shm-hv-ring { inset: 10% 0 7%; }
+.shm-hv .shm-hv-ring { inset: 10% 26px 7%; }
 .shm-hv .shm-hv-shell { padding: 17px; }
 .shm-hv .shm-hv-formgrid { grid-template-columns: 1fr; }
 .shm-hv[data-frame="spatial"] .shm-hv-scene { padding: 8px 0 18px; perspective: 900px; }
