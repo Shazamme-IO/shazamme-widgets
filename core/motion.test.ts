@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach } from 'vitest';
-import { cleanHref, mediaUrl, wireMotion } from './motion';
+import { cleanHref, glueArrow, mediaUrl, wireMotion } from './motion';
 import { safeUrl } from './site-jobs';
 
 function setReduced(matches: boolean) {
@@ -68,5 +68,21 @@ describe('helpers', () => {
     const a = document.getElementById('e') as HTMLAnchorElement;
     expect(() => cleanHref(a, safeUrl)).not.toThrow();
     expect(a.hasAttribute('href')).toBe(false);
+  });
+});
+
+describe('glueArrow', () => {
+  it('joins a trailing arrow to the word before it with a no-break space', () => {
+    const a = document.createElement('a');
+    a.textContent = 'Explore connected technology ↗';
+    glueArrow(a);
+    expect(a.textContent).toBe('Explore connected technology ↗');
+  });
+
+  it('leaves links without a trailing arrow unchanged', () => {
+    const a = document.createElement('a');
+    a.innerHTML = 'Open <b>site</b>';
+    glueArrow(a);
+    expect(a.innerHTML).toBe('Open <b>site</b>');
   });
 });

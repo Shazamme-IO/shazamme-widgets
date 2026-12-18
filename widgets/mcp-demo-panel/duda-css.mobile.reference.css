@@ -1,0 +1,4 @@
+/* Mobile (767px and below): Studio button rule from BUTTONS.md, a little less inner space. */
+.shm-mcp .shm-mcp-panel { padding: 24px 20px; }
+.shm-mcp .shm-mcp-prompt { font-size: 19px; }
+.shm-mcp .shm-mcp-run { padding: 14px 24px; }

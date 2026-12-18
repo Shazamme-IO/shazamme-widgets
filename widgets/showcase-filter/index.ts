@@ -7,7 +7,7 @@
 
 import type { DudaData } from '../../core/config';
 import { esc, flag, pick, safeUrl, text } from '../../core/site-jobs';
-import { cleanHref } from '../../core/motion';
+import { cleanHref, glueArrow } from '../../core/motion';
 
 interface WidgetContext {
   element: HTMLElement;
@@ -80,7 +80,7 @@ export default function showcaseFilter({ element, data }: WidgetContext): void {
     if (meta && !type) meta.textContent = text(li.dataset.market);
     if (meta && !text(meta.textContent)) meta.remove();
   });
-  root.querySelectorAll<HTMLAnchorElement>('.shm-sf-item a').forEach((a) => cleanHref(a, safeUrl));
+  root.querySelectorAll<HTMLAnchorElement>('.shm-sf-item a').forEach((a) => { cleanHref(a, safeUrl); glueArrow(a); });
   root.querySelectorAll<HTMLImageElement>('.shm-sf-pic').forEach((img) => {
     if (!safeUrl(img.getAttribute('src') ?? '')) img.closest('.shm-sf-picwrap')?.remove();
   });

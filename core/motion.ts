@@ -84,6 +84,17 @@ export function mediaUrl(v: unknown): string {
 }
 
 /** A link the template printed: http(s), a site path or an #anchor stays; anything else loses its href. */
+const ARROW_TAIL = /[ \t]+([↗→↘›»])\s*$/;
+
+// Keep a trailing arrow (↗) on the same line as the word before it, so a wrapped link never leaves the
+// arrow alone on its own line (Studio links end in " ↗").
+export function glueArrow(el: HTMLElement): void {
+  const walker = el.ownerDocument.createTreeWalker(el, 4);
+  let last: Text | null = null;
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) if ((n as Text).data.trim()) last = n as Text;
+  if (last && ARROW_TAIL.test(last.data)) last.data = last.data.replace(ARROW_TAIL, '\u00a0$1');
+}
+
 export function cleanHref(a: HTMLAnchorElement, isSafe: (v: string) => string): void {
   const href = (a.getAttribute('href') ?? '').trim();
   if (/^#[\w-]*$/.test(href) && href.length > 1) return;

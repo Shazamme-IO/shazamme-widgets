@@ -55,3 +55,6 @@
   .shm-ats[data-frame="spatial"]:not(.is-resumed) .shm-ats-stage { transform: none; transform-style: flat; }
   .shm-ats:not(.is-resumed) .shm-ats-glass, .shm-ats:not(.is-resumed) .shm-ats-tile { animation: none; transition: none; transform: none; }
 }
+
+/* Theme guard (install 18 Dec 2026): the site theme styles h1-h6 with #dmRoot #dm div.dmContent, which outranks widget CSS; repeat the heading styles one step stronger. */
+#dmRoot #dm div.dmContent .shm-ats .shm-ats-title { margin: 0; font-weight: 650; font-size: clamp(22px, 3.4vw, 42px); letter-spacing: -.045em; line-height: 1.12; color: #ffffff; }
