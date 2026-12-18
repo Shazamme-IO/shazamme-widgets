@@ -116,3 +116,9 @@
 /* Install 18 Dec 2026: the pause button sits outside the card and inherited the page's dark text on dark heroes; the spatial scene ran 3px past a 768px viewport. */
 .shm-hv[data-theme="dark"] { color: #e6e6e8; }
 @media (max-width: 1024px) { .shm-hv[data-frame="spatial"] { overflow-x: clip; } }
+
+/* Quinn r7 (18 Dec 2026): F6 the floating labels no longer cover the card's footnote; F7 grid boxes never run past the card at 320. */
+@media (min-width: 901px) { .shm-hv[data-frame="spatial"] .shm-hv-shell { padding-bottom: 60px; } .shm-hv[data-frame="spatial"] .shm-hv-pause { margin-top: 44px; } }
+.shm-hv .shm-hv-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.shm-hv .shm-hv-block[data-type="grid"] { min-width: 0; }
+@media (max-width: 400px) { .shm-hv .shm-hv-block[data-type="grid"] { padding: 12px; } .shm-hv .shm-hv-block[data-type="grid"] .shm-hv-label { font-size: 16px; } }
