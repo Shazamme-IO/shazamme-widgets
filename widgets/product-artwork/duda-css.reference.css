@@ -342,3 +342,15 @@
 .shm-pa .atelier-art .scene, .shm-pa .atelier-art .scene * { overflow-wrap: normal; word-break: normal; hyphens: manual; }
 @media (max-width: 480px) { .shm-pa .atelier-art .scene { zoom: .82; } }
 @media (max-width: 360px) { .shm-pa .atelier-art .scene { zoom: .72; } }
+
+/* Quinn v07 (18 Dec 2026): F10 art-layout cards keep the picture close under the button (photo artworks scale their box with the card; the other artworks get a shorter box on phones). */
+.shm-pa[data-layout="art"] .atelier-websites .atelier-art, .shm-pa[data-layout="art"] .atelier-career .atelier-art { min-height: 0 !important; height: auto !important; aspect-ratio: 1.85; }
+@media (max-width: 480px) { .shm-pa[data-layout="art"] .sig-panel:not(.atelier-websites):not(.atelier-career) .atelier-art { min-height: 245px; } }
+@media (max-width: 360px) { .shm-pa[data-layout="art"] .sig-panel:not(.atelier-websites):not(.atelier-career) .atelier-art { min-height: 215px; } }
+/* R1: wide panels keep the caption pill 16px inside the card; the scene ends above it so it covers no artwork text. */
+.shm-pa .sig-panel.sig-wide .atelier-art { margin-bottom: 0; }
+.shm-pa .sig-panel.sig-wide .atelier-art .scene { bottom: 48px; }
+.shm-pa .sig-panel.sig-wide .atelier-art .art-credit { bottom: 16px; }
+@media (max-width: 760px) { .shm-pa .sig-panel.sig-wide .atelier-art { height: 340px; min-height: 340px; } .shm-pa .sig-panel.sig-wide .atelier-art .scene { bottom: 56px; } }
+/* R2: the channels artwork's tiles shrink and spread out at 1000px and below so they never cover "One audience." */
+@media (max-width: 1000px) { .shm-pa .sig-channel { width: 66px; height: 66px; border-radius: 18px; gap: 2px; } .shm-pa .sig-channel span { font-size: 19px; } .shm-pa .sig-channel-core { font-size: 18px; } .shm-pa .sig-channel.c1 { left: 6%; top: 10%; } .shm-pa .sig-channel.c2 { right: 6%; top: 8%; } .shm-pa .sig-channel.c3 { left: 8%; bottom: 8%; } .shm-pa .sig-channel.c4 { right: 8%; bottom: 6%; } }
