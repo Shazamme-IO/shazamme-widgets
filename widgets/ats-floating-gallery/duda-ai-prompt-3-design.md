@@ -33,10 +33,10 @@ Build the Design Editor for this widget. Every line is one style a site builder 
 
 **Pause button**
 
-- Button text colour | selector: .shm-ats .shm-ats-pause | property: color | default: inherit (the section text colour)
+- Button text colour | selector: .shm-ats .shm-ats-pause | property: color | default: #bcbcc0 (on a light band use a dark grey such as #45454b)
 - Button text size | selector: .shm-ats .shm-ats-pause | property: font-size | default: 11px
 - Button background | selector: .shm-ats .shm-ats-pause | property: background-color | default: transparent
 - Button border | selector: .shm-ats .shm-ats-pause | property: border | default: 0 solid transparent
 - Button corner radius | selector: .shm-ats .shm-ats-pause | property: border-radius | default: 20px
 - Button padding | selector: .shm-ats .shm-ats-pause | property: padding | default: 14px 32px
-- Button hover text colour | selector: .shm-ats .shm-ats-pause:hover | property: color | default: inherit
+- Button hover text colour | selector: .shm-ats .shm-ats-pause:hover | property: color | default: #ffffff

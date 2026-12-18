@@ -112,3 +112,7 @@
   .shm-hv[data-frame="spatial"]:not(.is-resumed) .shm-hv-stage { transform-style: flat; transform: none; }
   .shm-hv[data-frame="spatial"]:not(.is-resumed) .shm-hv-shell, .shm-hv[data-frame="spatial"]:not(.is-resumed) .shm-hv-chip { transform: none; }
 }
+
+/* Install 18 Dec 2026: the pause button sits outside the card and inherited the page's dark text on dark heroes; the spatial scene ran 3px past a 768px viewport. */
+.shm-hv[data-theme="dark"] { color: #e6e6e8; }
+@media (max-width: 1024px) { .shm-hv[data-frame="spatial"] { overflow-x: clip; } }
