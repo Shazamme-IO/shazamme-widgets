@@ -1,0 +1,13 @@
+/* MCP Demo Panel: the Studio home AI & MCP prompt panel (section#ai .promptpanel). Studio values. */
+.shm-mcp { width: 100%; box-sizing: border-box; }
+.shm-mcp *, .shm-mcp *::before, .shm-mcp *::after { box-sizing: border-box; }
+.shm-mcp .shm-mcp-panel { padding: 30px; border: 1px solid #383838; border-radius: 14px; background-color: #171717; color: #ffffff; box-shadow: 0 20px 60px #00000022; text-align: left; }
+.shm-mcp .shm-mcp-label { display: block; color: #aaaaaa; font-size: 13px; line-height: 1.4; }
+.shm-mcp .shm-mcp-prompt { margin: 0; padding: 20px 0; font-size: 21px; font-weight: 600; letter-spacing: -.03em; line-height: 1.35; color: #ffffff; }
+.shm-mcp .shm-mcp-status { margin: 0; min-height: 115px; white-space: pre-line; font-size: 14px; color: #cccccc; line-height: 1.8; }
+.shm-mcp .shm-mcp-run { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 14px 32px; border: 1px solid #ffffff; border-radius: 24px; background-color: #ffffff; color: #111111; font: inherit; font-size: 13px; font-weight: 600; line-height: 1.25; cursor: pointer; white-space: normal; text-align: center; max-width: 100%; transition: background-color .2s, color .2s; }
+.shm-mcp .shm-mcp-run:hover { background-color: #f0f0f2; color: #111111; }
+.shm-mcp .shm-mcp-run:focus-visible { outline: 2px solid #F621A4; outline-offset: 3px; outline-color: #F621A4; }
+.shm-mcp .shm-mcp-disclaimer { margin: 14px 0 0; font-size: 11px; line-height: 1.5; color: #aaaaaa; }
+@media (prefers-reduced-motion: reduce) { .shm-mcp .shm-mcp-run { transition: none; } }
+

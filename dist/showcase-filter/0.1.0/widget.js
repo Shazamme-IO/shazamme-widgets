@@ -1,5 +1,5 @@
 /* shazamme-widgets — shazamme-widgets v0.1.0
- * Build 2650d72dc88c. Registers window.ShazammeWidget["<name>"].
+ * Build 81adaa9e575c. Registers window.ShazammeWidget["<name>"].
  */
 "use strict";
 var __shazWidgetExport = (() => {
@@ -62,6 +62,13 @@ var __shazWidgetExport = (() => {
   }
 
   // core/motion.ts
+  var ARROW_TAIL = /[ \t]+([↗→↘›»])\s*$/;
+  function glueArrow(el) {
+    const walker = el.ownerDocument.createTreeWalker(el, 4);
+    let last = null;
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) if (n.data.trim()) last = n;
+    if (last && ARROW_TAIL.test(last.data)) last.data = last.data.replace(ARROW_TAIL, "\xA0$1");
+  }
   function cleanHref(a, isSafe) {
     var _a;
     const href = ((_a = a.getAttribute("href")) != null ? _a : "").trim();
@@ -136,7 +143,10 @@ var __shazWidgetExport = (() => {
       if (meta && !type) meta.textContent = text(li.dataset.market);
       if (meta && !text(meta.textContent)) meta.remove();
     });
-    root.querySelectorAll(".shm-sf-item a").forEach((a) => cleanHref(a, safeUrl));
+    root.querySelectorAll(".shm-sf-item a").forEach((a) => {
+      cleanHref(a, safeUrl);
+      glueArrow(a);
+    });
     root.querySelectorAll(".shm-sf-pic").forEach((img) => {
       var _a2, _b2;
       if (!safeUrl((_a2 = img.getAttribute("src")) != null ? _a2 : "")) (_b2 = img.closest(".shm-sf-picwrap")) == null ? void 0 : _b2.remove();
