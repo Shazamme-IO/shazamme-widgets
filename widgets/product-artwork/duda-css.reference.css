@@ -375,3 +375,9 @@
 .shm-pa[data-layout="card"] > .shm-pa-frame { flex: 1 1 auto; display: flex; flex-direction: column; }
 .shm-pa[data-layout="card"] > .shm-pa-frame > .sig-panel { flex: 1 1 auto; }
 .shm-pa[data-layout="art"] .analytics-caption { bottom: 4px; left: 7%; }
+
+/* Quinn v10 (19 Dec 2026): R4 the art caption pill stays on one line on phones; M14 the canvas orb sits inside the page-editor mock (no flat cut). */
+@media (max-width: 400px) { .shm-pa[data-layout="art"] .atelier-art .art-credit { white-space: nowrap; max-width: none; padding: 3px 5px; font-size: 10px; letter-spacing: -.01em; } }
+.shm-pa .sig-canvas em { right: 8px; top: 14px; width: 104px; height: 104px; }
+@media (max-width: 1000px) { .shm-pa .sig-canvas em { width: 76px; height: 76px; right: 6px; top: 6px; } }
+@media (max-width: 800px) { .shm-pa .sig-canvas em { width: 56px; height: 56px; right: 6px; top: 6px; } }
