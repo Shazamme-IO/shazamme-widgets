@@ -44,3 +44,6 @@
 
 /* Quinn v08 (19 Dec 2026): M3 the artwork fades out at its edges, so a ribbon that reaches the image edge is never cut square and the faint haze never reads as a box. */
 .shm-tpca .shm-tpca-art { background: transparent; -webkit-mask-image: linear-gradient(to right, transparent 0, #000 7%, #000 70%, transparent 100%), linear-gradient(to bottom, transparent 0, #000 12%, #000 90%, transparent 100%); -webkit-mask-composite: source-in; mask-image: linear-gradient(to right, transparent 0, #000 7%, #000 70%, transparent 100%), linear-gradient(to bottom, transparent 0, #000 12%, #000 90%, transparent 100%); mask-composite: intersect; }
+
+/* Quinn v09 (19 Dec 2026): M3 a longer right-edge fade so the ribbon's right loop never ends in a flat cut. */
+.shm-tpca .shm-tpca-art { -webkit-mask-image: linear-gradient(to right, transparent 0, #000 7%, #000 58%, rgba(0,0,0,.55) 78%, transparent 95%), linear-gradient(to bottom, transparent 0, #000 12%, #000 90%, transparent 100%); mask-image: linear-gradient(to right, transparent 0, #000 7%, #000 58%, rgba(0,0,0,.55) 78%, transparent 95%), linear-gradient(to bottom, transparent 0, #000 12%, #000 90%, transparent 100%); }

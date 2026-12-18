@@ -363,3 +363,15 @@
 @media (max-width: 480px) { .shm-pa[data-layout="art"] .atelier-integrations .atelier-art { margin-bottom: 42px; } .shm-pa[data-layout="art"] .atelier-integrations .atelier-art .art-credit { bottom: -38px; } }
 /* Iris v26 (19 Dec 2026): on phones the scenes that start low in their box (chat phone, MCP, ATS orbit) sit higher, so every scene starts close under the card button. */
 @media (max-width: 480px) { .shm-pa[data-layout="art"] .atelier-agents .atelier-art .scene { top: -26px; bottom: 26px; } .shm-pa[data-layout="art"] .atelier-mcp .atelier-art .scene { top: -14px; bottom: 14px; } .shm-pa[data-layout="art"] .atelier-integrations .atelier-art .scene { top: -10px; bottom: 10px; } }
+
+/* Quinn v09 (19 Dec 2026): M2 wide photos fit their own column and fade inside it; M5 the canvas orb and Edit-with-AI chip clear the heading; M11 chat chips stay inside the card and in front of the phone; M10 signature cards in a row share one height; M12 the analytics caption clears the bars. */
+.shm-pa .sig-panel.sig-wide .atelier-art .art-photo { width: 96%; left: 2%; -webkit-mask-image: linear-gradient(to right, transparent 0, #000 14%, #000 84%, transparent 100%), linear-gradient(to bottom, transparent 0, #000 14%, #000 80%, transparent 100%); mask-image: linear-gradient(to right, transparent 0, #000 14%, #000 84%, transparent 100%), linear-gradient(to bottom, transparent 0, #000 14%, #000 80%, transparent 100%); }
+@media (max-width: 1000px) { .shm-pa .sig-canvas em { width: 84px; height: 84px; right: -22px; top: 6px; } .shm-pa .sig-edit-chip { bottom: 30px; right: 5%; padding: 8px 13px; font-size: 11px; } }
+@media (max-width: 800px) { .shm-pa .sig-canvas em { width: 64px; height: 64px; right: -20px; top: 4px; } }
+@media (max-width: 1000px) { .shm-pa[data-layout="art"] .atelier-agents .speech { max-width: 40%; } .shm-pa[data-layout="art"] .atelier-agents .speech.left { left: 3%; transform: rotate(-7deg) translateZ(45px); } .shm-pa[data-layout="art"] .atelier-agents .speech.right { right: 3%; transform: rotate(6deg) translateZ(60px); } }
+@media (max-width: 480px) { .shm-pa[data-layout="art"] .atelier-agents .speech { max-width: 44%; padding: 9px 11px; font-size: 11px; } .shm-pa[data-layout="art"] .atelier-agents .speech.left { left: 2%; top: 10%; } }
+.widget-203e9d:has(> .shm-pa[data-layout="card"]) { height: 100%; }
+.shm-pa[data-layout="card"] { height: 100%; display: flex; flex-direction: column; }
+.shm-pa[data-layout="card"] > .shm-pa-frame { flex: 1 1 auto; display: flex; flex-direction: column; }
+.shm-pa[data-layout="card"] > .shm-pa-frame > .sig-panel { flex: 1 1 auto; }
+.shm-pa[data-layout="art"] .analytics-caption { bottom: 4px; left: 7%; }
