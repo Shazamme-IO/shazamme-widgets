@@ -1,5 +1,5 @@
 /* shazamme-widgets — shazamme-widgets v0.1.0
- * Build 520244c17a1b. Registers window.ShazammeWidget["<name>"].
+ * Build 1eaa56e67ccd. Registers window.ShazammeWidget["<name>"].
  */
 (function(){
   if (typeof document === 'undefined') return;
@@ -662,23 +662,47 @@ var __shazWidgetExport = (() => {
     return filterChangeChannel.subscribe(sdk, cb);
   }
 
+  // core/salary.ts
+  function str(v) {
+    if (typeof v === "string") return v.trim();
+    if (typeof v === "number" && Number.isFinite(v)) return String(v);
+    return "";
+  }
+  function amount(v) {
+    const n = parseFloat(str(v).replace(/[^0-9.-]/g, ""));
+    return Number.isFinite(n) && n > 0 ? n : 0;
+  }
+  var BARE_NUMBER_RE = /^-?\d+(\.\d+)?$/;
+  function shownText(v) {
+    const text = str(v);
+    if (typeof v === "number" || BARE_NUMBER_RE.test(text)) return amount(text) ? text : "";
+    return text;
+  }
+
+  // widgets/job-results-v2/salary-line.ts
+  function cardSalary(job, { wording }) {
+    const row = job;
+    const salary = shownText(row.salary);
+    return wording ? shownText(row.salaryText) || salary : salary;
+  }
+
   // widgets/job-results-v2/cards.ts
   var MS_PER_DAY = 864e5;
   var NEW_JOB_MAX_DAYS = 1;
-  function str(job, key) {
+  function str2(job, key) {
     const v = job[key];
     return v == null ? "" : String(v);
   }
   function jobKey(job) {
-    return str(job, "jobID") || str(job, "referenceNumber") || str(job, "jobName");
+    return str2(job, "jobID") || str2(job, "referenceNumber") || str2(job, "jobName");
   }
   function slugOf(job) {
-    const url = str(job, "jobURL");
+    const url = str2(job, "jobURL");
     if (url) {
       const parts = url.split("/").filter(Boolean);
       if (parts.length > 0) return parts[parts.length - 1];
     }
-    return str(job, "referenceNumber") || str(job, "jobID");
+    return str2(job, "referenceNumber") || str2(job, "jobID");
   }
   function detailsHref(job, cfg) {
     return `${cfg.detailsPage}/${slugOf(job)}`;
@@ -687,18 +711,18 @@ var __shazWidgetExport = (() => {
     return /^(https?:\/\/|\/)/i.test(url.trim()) ? url : "";
   }
   function applyHref(job, cfg) {
-    const own = safeExternal(str(job, "applicationURL"));
+    const own = safeExternal(str2(job, "applicationURL"));
     if (own) return own;
     const joiner = cfg.applicationPage.includes("?") ? "&" : "?";
-    return `${cfg.applicationPage}${joiner}jobID=${encodeURIComponent(str(job, "jobID"))}`;
+    return `${cfg.applicationPage}${joiner}jobID=${encodeURIComponent(str2(job, "jobID"))}`;
   }
   function postedDate(job) {
-    const raw = str(job, "changedOnUTC");
+    const raw = str2(job, "changedOnUTC");
     const t = Date.parse(raw);
     return Number.isNaN(t) ? "" : new Date(t).toISOString().slice(0, 10);
   }
   function timeSince(job) {
-    const raw = str(job, "changedOnUTC");
+    const raw = str2(job, "changedOnUTC");
     const then = Date.parse(raw);
     if (Number.isNaN(then)) return "";
     const days = Math.floor((Date.now() - then) / MS_PER_DAY);
@@ -709,29 +733,29 @@ var __shazWidgetExport = (() => {
     return months === 1 ? "1 month ago" : `${months} months ago`;
   }
   function isNew(job) {
-    const then = Date.parse(str(job, "changedOnUTC"));
+    const then = Date.parse(str2(job, "changedOnUTC"));
     if (Number.isNaN(then)) return false;
     return Date.now() - then <= NEW_JOB_MAX_DAYS * MS_PER_DAY;
   }
   function locationText(job, cfg) {
     const { city, state, country } = cfg.cardFields;
-    const parts = [city ? str(job, "city") : "", state ? str(job, "state") : ""].filter(Boolean);
+    const parts = [city ? str2(job, "city") : "", state ? str2(job, "state") : ""].filter(Boolean);
     if (parts.length > 0) return parts.join(", ");
     if (!country) return "";
-    return str(job, "country") || (city && state ? str(job, "location") : "");
+    return str2(job, "country") || (city && state ? str2(job, "location") : "");
   }
   function detailRows(job, cfg) {
     const show = cfg.cardFields;
     const rows = [];
     const loc = locationText(job, cfg);
     if (loc) rows.push(`<div class="shmLocation">${escapeHtml(loc)}</div>`);
-    const salary = show.salary ? str(job, "salary") : "";
+    const salary = show.salary ? cardSalary(job, { wording: false }) : "";
     if (salary) rows.push(`<div class="shmSalary">${escapeHtml(salary)}</div>`);
-    const workType = show.workType ? str(job, "workType") : "";
+    const workType = show.workType ? str2(job, "workType") : "";
     if (workType) rows.push(`<div class="work-type">${escapeHtml(workType)}</div>`);
-    const workModel = show.workModel ? str(job, "workModel") : "";
+    const workModel = show.workModel ? str2(job, "workModel") : "";
     if (workModel) rows.push(`<div class="work-model">${escapeHtml(workModel)}</div>`);
-    const category = show.category ? str(job, "category") : "";
+    const category = show.category ? str2(job, "category") : "";
     if (category) rows.push(`<div class="jobCategory">${escapeHtml(category)}</div>`);
     return rows.join('<div class="shmDetailsDivider shmDividerEnabled">|</div>');
   }
@@ -757,7 +781,7 @@ var __shazWidgetExport = (() => {
   }
   function descriptionText(job, cfg) {
     if (!cfg.showShortDescription) return "";
-    return truncateText(plainText(str(job, "shortDescription")), cfg.shortDescriptionLength);
+    return truncateText(plainText(str2(job, "shortDescription")), cfg.shortDescriptionLength);
   }
   function descriptionStyle(cfg) {
     return `text-align: ${cfg.shortDescriptionAlign} !important`;
@@ -765,7 +789,7 @@ var __shazWidgetExport = (() => {
   function classicCardHtml(job, cfg) {
     const details = escapeHtml(detailsHref(job, cfg));
     const apply = escapeHtml(applyHref(job, cfg));
-    const name = escapeHtml(str(job, "jobName") || str(job, "title"));
+    const name = escapeHtml(str2(job, "jobName") || str2(job, "title"));
     const posted = cfg.cardFields.posted ? timeSince(job) : "";
     const description = descriptionText(job, cfg);
     return `
@@ -811,13 +835,13 @@ var __shazWidgetExport = (() => {
   function metaRows(job, cfg) {
     const show = cfg.cardFields;
     const rows = [];
-    const workBits = [show.workType ? str(job, "workType") : "", show.workModel ? str(job, "workModel") : ""].filter(Boolean);
+    const workBits = [show.workType ? str2(job, "workType") : "", show.workModel ? str2(job, "workModel") : ""].filter(Boolean);
     if (workBits.length > 0) rows.push(["workType", workBits.join(" \xB7 ")]);
-    const salary = show.salary ? str(job, "salaryText") || str(job, "salary") : "";
+    const salary = show.salary ? cardSalary(job, { wording: true }) : "";
     if (salary) rows.push(["salary", salary]);
     const loc = locationText(job, cfg);
     if (loc) rows.push(["location", loc]);
-    const category = show.category ? str(job, "category") : "";
+    const category = show.category ? str2(job, "category") : "";
     if (category) rows.push(["category", category]);
     return rows.map(
       ([field, value]) => `<li class="sjr-meta__item${simple(cfg, SIMPLE_META_CLASS[field])}" data-field="${field}">${ICONS[field] || ""}<span>${escapeHtml(value)}</span></li>`
@@ -826,7 +850,7 @@ var __shazWidgetExport = (() => {
   function modernCardHtml(job, cfg) {
     const details = escapeHtml(detailsHref(job, cfg));
     const apply = escapeHtml(applyHref(job, cfg));
-    const name = escapeHtml(str(job, "jobName") || str(job, "title"));
+    const name = escapeHtml(str2(job, "jobName") || str2(job, "title"));
     const posted = cfg.cardFields.posted ? timeSince(job) : "";
     const iso = postedDate(job);
     const description = descriptionText(job, cfg);
@@ -857,7 +881,7 @@ var __shazWidgetExport = (() => {
       class: modern ? `sjr-card${simple(cfg, "shmJobResultSimple")}` : "shmJobResultStd shmJobResult"
     });
     card.setAttribute("data-rel", "article-job-result");
-    card.setAttribute("data-id", str(job, "jobID"));
+    card.setAttribute("data-id", str2(job, "jobID"));
     setHtml(card, modern ? modernCardHtml(job, cfg) : classicCardHtml(job, cfg));
     return card;
   }
@@ -1097,18 +1121,18 @@ var __shazWidgetExport = (() => {
   }
 
   // widgets/job-results-v2/map-view.ts
-  function str2(job, key) {
+  function str3(job, key) {
     const v = job[key];
     return v == null ? "" : String(v);
   }
   function toPoint(job) {
-    const lat = parseFloat(str2(job, "latitude"));
-    const lon = parseFloat(str2(job, "longitude"));
+    const lat = parseFloat(str3(job, "latitude"));
+    const lon = parseFloat(str3(job, "longitude"));
     if (Number.isNaN(lat) || Number.isNaN(lon)) return null;
-    const name = escapeHtml(str2(job, "jobName") || str2(job, "title"));
-    const loc = escapeHtml([str2(job, "city"), str2(job, "state")].filter(Boolean).join(", "));
+    const name = escapeHtml(str3(job, "jobName") || str3(job, "title"));
+    const loc = escapeHtml([str3(job, "city"), str3(job, "state")].filter(Boolean).join(", "));
     return {
-      id: str2(job, "jobID") || str2(job, "referenceNumber") || name,
+      id: str3(job, "jobID") || str3(job, "referenceNumber") || name,
       lat,
       lon,
       popupHtml: `<div class="gmapInfoContainer"><div class="gmapTitle">${name}</div><div>${loc}</div></div>`

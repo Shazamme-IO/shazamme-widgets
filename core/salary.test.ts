@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { annualPay, hasCurrency, payLine, salaryRange } from './salary';
+import { annualPay, hasCurrency, payLine, salaryRange, shownText } from './salary';
 
 // Rows as the Shazamme feed and the Duda "Jobs" collection send them (Demo 2, 27 Nov 2026): salaryText is only the
 // recruiter's extra wording after the amount, currencySymbol holds the code, and -1 or null means "no amount".
@@ -120,5 +120,28 @@ describe('annualPay', () => {
   it('is 0 when there is no amount or the salary is hidden', () => {
     expect(annualPay({ salaryFrom: null, salaryTo: null })).toBe(0);
     expect(annualPay(demo({ isDisplaySalary: false }))).toBe(0);
+  });
+});
+
+describe('shownText', () => {
+  it('trims and treats whitespace-only as empty', () => {
+    expect(shownText('  Competitive ')).toBe('Competitive');
+    expect(shownText(' ')).toBe('');
+    expect(shownText('\t\n')).toBe('');
+  });
+
+  it('treats zero and below as no amount, as a number or as bare digits', () => {
+    for (const v of [0, -1, '0', '-1', '0.00', ' -1 ']) expect(shownText(v)).toBe('');
+  });
+
+  it('keeps positive figures and wording exactly as written', () => {
+    expect(shownText(45000)).toBe('45000');
+    expect(shownText('45000')).toBe('45000');
+    expect(shownText('¤0 - ¤10,000')).toBe('¤0 - ¤10,000');
+    expect(shownText('+ benefits')).toBe('+ benefits');
+  });
+
+  it('returns empty for missing and non-text values', () => {
+    for (const v of [null, undefined, Number.NaN, {}, []]) expect(shownText(v)).toBe('');
   });
 });

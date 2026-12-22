@@ -25,6 +25,19 @@ function amount(v: unknown): number {
   return Number.isFinite(n) && n > 0 ? n : 0;
 }
 
+/** A figure written as plain digits ("0", "-1", "45000.50"), with no symbol or wording. */
+const BARE_NUMBER_RE = /^-?\d+(\.\d+)?$/;
+
+/**
+ * A salary field as card text: trimmed, "" when it is blank or whitespace, and "" when it is a bare number of zero
+ * or below (the feed's "no amount", which must never read "0" or "-1"). Anything else is returned as written.
+ */
+export function shownText(v: unknown): string {
+  const text = str(v);
+  if (typeof v === 'number' || BARE_NUMBER_RE.test(text)) return amount(text) ? text : '';
+  return text;
+}
+
 function isHidden(f: Record<string, unknown>): boolean {
   return f.isDisplaySalary === false || str(f.isDisplaySalary).toLowerCase() === 'false';
 }

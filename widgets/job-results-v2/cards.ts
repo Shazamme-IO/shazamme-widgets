@@ -5,6 +5,7 @@
 import type { Job, QueryResult } from '../../core/types';
 import type { WidgetConfig } from '../../core/config';
 import { el, renderList, setHtml } from '../../core/dom';
+import { cardSalary } from './salary-line';
 
 const MS_PER_DAY = 86_400_000;
 const NEW_JOB_MAX_DAYS = 1;
@@ -88,7 +89,7 @@ function detailRows(job: Job, cfg: WidgetConfig): string {
   const rows: string[] = [];
   const loc = locationText(job, cfg);
   if (loc) rows.push(`<div class="shmLocation">${escapeHtml(loc)}</div>`);
-  const salary = show.salary ? str(job, 'salary') : '';
+  const salary = show.salary ? cardSalary(job, { wording: false }) : '';
   if (salary) rows.push(`<div class="shmSalary">${escapeHtml(salary)}</div>`);
   const workType = show.workType ? str(job, 'workType') : '';
   if (workType) rows.push(`<div class="work-type">${escapeHtml(workType)}</div>`);
@@ -220,7 +221,7 @@ function metaRows(job: Job, cfg: WidgetConfig): string {
   const workBits = [show.workType ? str(job, 'workType') : '', show.workModel ? str(job, 'workModel') : ''].filter(Boolean);
   if (workBits.length > 0) rows.push(['workType', workBits.join(' · ')]);
 
-  const salary = show.salary ? str(job, 'salaryText') || str(job, 'salary') : '';
+  const salary = show.salary ? cardSalary(job, { wording: true }) : '';
   if (salary) rows.push(['salary', salary]);
 
   const loc = locationText(job, cfg);
