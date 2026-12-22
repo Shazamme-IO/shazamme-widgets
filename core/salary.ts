@@ -2,6 +2,8 @@
 // extra wording only ("+ super", "per hour + super", "base + $180,000 OTE"); the amount lives in salaryFrom and
 // salaryTo. Showing salaryText on its own is how cards ended up reading "+ super" with no figure (Demo 3, 27 Nov 2026).
 
+import { coerceBool } from './config';
+
 type Row = Record<string, unknown> | null | undefined;
 
 const SYMBOLS: Record<string, string> = { AUD: '$', USD: '$', NZD: '$', CAD: '$', SGD: '$', HKD: '$', GBP: '£', EUR: '€', INR: '₹', JPY: '¥', ZAR: 'R' };
@@ -25,8 +27,27 @@ function amount(v: unknown): number {
   return Number.isFinite(n) && n > 0 ? n : 0;
 }
 
-function isHidden(f: Record<string, unknown>): boolean {
-  return f.isDisplaySalary === false || str(f.isDisplaySalary).toLowerCase() === 'false';
+/** A figure written as plain digits ("0", "-1", "45000.50"), with no symbol or wording. */
+const BARE_NUMBER_RE = /^-?\d+(\.\d+)?$/;
+
+/**
+ * A salary field as card text: trimmed, "" when it is blank or whitespace, and "" when it is a bare number of zero
+ * or below (the feed's "no amount", which must never read "0" or "-1"). Anything else is returned as written.
+ */
+export function shownText(v: unknown): string {
+  const text = str(v);
+  if (typeof v === 'number' || BARE_NUMBER_RE.test(text)) return amount(text) ? text : '';
+  return text;
+}
+
+/**
+ * True when the job says not to show its salary. isDisplaySalary is read with the config parser's own rule
+ * (coerceBool), so false, "false", 0, "0", "no" and "off" hide it. Missing, blank or unrecognised values show it.
+ */
+export function isSalaryHidden(f: Record<string, unknown>): boolean {
+  const v = f.isDisplaySalary;
+  if (v == null || (typeof v === 'string' && v.trim() === '')) return false;
+  return !coerceBool(v, true);
 }
 
 function ends(f: Record<string, unknown>): { from: number; to: number } {
@@ -94,7 +115,7 @@ function statesPay(wording: string, row: Record<string, unknown>): boolean {
  * as written; no wording shows the range. Hidden salaries (isDisplaySalary false) show nothing, wording included.
  */
 export function payLine(row: Row): string {
-  if (!row || typeof row !== 'object' || isHidden(row)) return '';
+  if (!row || typeof row !== 'object' || isSalaryHidden(row)) return '';
   const wording = str(row.salaryText);
   const range = salaryRange(row);
   if (wording && (statesPay(wording, row) || !SUFFIX_RE.test(wording))) return wording;
@@ -117,7 +138,7 @@ export function payLineDefaultAud(row: Row): string {
 
 /** Top of the pay range as a yearly figure, for sorting by salary. 0 when there is no amount or it is hidden. */
 export function annualPay(row: Row): number {
-  if (!row || typeof row !== 'object' || isHidden(row)) return 0;
+  if (!row || typeof row !== 'object' || isSalaryHidden(row)) return 0;
   const { from, to } = ends(row);
   const top = Math.max(from, to);
   return top * (PER_YEAR[str(row.salaryType).toLowerCase()] ?? 1);
