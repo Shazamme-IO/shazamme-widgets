@@ -71,6 +71,7 @@ function mount(opts: Opts) {
     constant('isInvalidEmailError'),
     constant('isEmailInUseError'),
     body('function promptExistingAccount(email) {'),
+    body('function checkEmailSignInMethods(email) {'),
     body('const register = () => {'),
   ].join('\n');
   const keys = Object.keys(ctx);

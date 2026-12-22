@@ -990,18 +990,42 @@ function showScreeningQuestions() {
                         action: "Get Screening Questions",
                         templateID: j?.data?.screeningTemplateID,
                     }).then( res => {
-                        if (!res.status) {
+                        const questions = screeningQuestionList(res);
+
+                        if (!questions.length) {
                             return;
                         }
 
-                        let el = res.response.map( q => questionElement(q) );
+                        let el = questions.map( q => questionElement(q) );
 
                         $(element).find('[data-rel=screening-fields]')
+                            .attr('data-template-id', j.data.screeningTemplateID)
                             .empty()
                             .append(el);
                     });
                 }
             });
+}
+
+// V2 answers with the website collection shape (a bare array of {page_item_url, data});
+// the legacy API answers {status, response}.
+function screeningQuestionList(res) {
+    if (Array.isArray(res)) {
+        return res.map( r => r?.data ?? r ).filter( q => q?.screeningQuestionID );
+    }
+
+    return res?.status && Array.isArray(res.response) ? res.response.filter( q => q?.screeningQuestionID ) : [];
+}
+
+const escapeQuestionText = text => $('<div></div>').text(text ?? '').html();
+
+// Blank, or not a number: the validator and the answer payload both use this.
+// Questions are required unless the form marks them isMandatory: false.
+const screeningNumber = val => (val === '' || isNaN(Number(val)) ? null : Number(val));
+
+// A page without the Firebase script throws synchronously; turn that into a rejection so the caller skips the check.
+function checkEmailSignInMethods(email) {
+    return Promise.resolve().then( () => shazamme.firebase().validateEmail(email) );
 }
 
 function questionElement(q) {
@@ -1010,8 +1034,8 @@ function questionElement(q) {
             return `
                  <div class="input-field-container">
                     <label>
-                        ${q.question}
-                        <input type="text" autocomplete="nope" data-qtype="text" data-qid="${q.screeningQuestionID}" />
+                        ${escapeQuestionText(q.question)}
+                        <input type="text" autocomplete="nope" data-qtype="text" data-qid="${q.screeningQuestionID}"${q.isMandatory === false ? '' : ' data-required'} />
                     </label>
                 </div>
             `;
@@ -1020,8 +1044,8 @@ function questionElement(q) {
             return `
                  <div class="input-field-container">
                     <label>
-                        ${q.question}
-                        <input type="number" autocomplete="nope" data-qtype="number" data-qid="${q.screeningQuestionID}" />
+                        ${escapeQuestionText(q.question)}
+                        <input type="number" autocomplete="nope" data-qtype="number" data-qid="${q.screeningQuestionID}"${q.isMandatory === false ? '' : ' data-required'} />
                     </label>
                 </div>
             `;
@@ -1030,8 +1054,8 @@ function questionElement(q) {
             return `
                  <div class="input-field-container">
                     <label>
-                        ${q.question}
-                        <input type="date" autocomplete="nope" data-qtype="date" data-qid="${q.screeningQuestionID}" />
+                        ${escapeQuestionText(q.question)}
+                        <input type="date" autocomplete="nope" data-qtype="date" data-qid="${q.screeningQuestionID}"${q.isMandatory === false ? '' : ' data-required'} />
                     </label>
                 </div>
             `;
@@ -1040,29 +1064,29 @@ function questionElement(q) {
             return `
                  <div class="input-field-container">
                     <label>
-                        ${q.question}
-                        <input type="checkbox" autocomplete="nope" data-qtype="bool" data-qid="${q.screeningQuestionID}" data-qid="${q.screeningQuestionID}" />
+                        ${escapeQuestionText(q.question)}
+                        <input type="checkbox" autocomplete="nope" data-qtype="bool" data-qid="${q.screeningQuestionID}"${q.isMandatory === false ? '' : ' data-required'} />
                     </label>
                 </div>
             `;
 
         case 'List': {
-            let opts = q.options.map( o => `<option value="${o.screeningQuestionOptionsID}">${o.option}</option>`);
+            let opts = (q.options || []).map( o => `<option value="${o.screeningQuestionOptionsID}">${escapeQuestionText(o.option)}</option>`);
 
             return `
                  <div class="input-field-container">
-                    <p>${q.question}</p>
-                    <select data-qtype="list" data-qid="${q.screeningQuestionID}">${opts.join('')}</select>
+                    <p>${escapeQuestionText(q.question)}</p>
+                    <select data-qtype="list" data-qid="${q.screeningQuestionID}"${q.isMandatory === false ? '' : ' data-required'}><option value=""></option>${opts.join('')}</select>
                  </div>
             `;
         }
 
         case 'Radio': {
-            let opts = q.options.map( o => `<label><input type="radio" data-qtype="radio" name="${q.screeningQuestionID}" data-qid="${q.screeningQuestionID}" value="${o.screeningQuestionOptionsID}" />${o.option}</label>`);
+            let opts = (q.options || []).map( o => `<label><input type="radio" data-qtype="radio" name="${q.screeningQuestionID}" data-qid="${q.screeningQuestionID}"${q.isMandatory === false ? '' : ' data-required'} value="${o.screeningQuestionOptionsID}" />${escapeQuestionText(o.option)}</label>`);
 
             return `
                  <div class="input-field-container">
-                    <p> ${q.question}</p>
+                    <p> ${escapeQuestionText(q.question)}</p>
                     ${opts.join('')}
                  </div>
             `;
@@ -1079,17 +1103,26 @@ function validateScreeningQuestions() {
     $(element).find('[data-rel=screening-fields] input, [data-rel=screening-fields] select').each( (i, el) => {
         let field = $(el);
 
+        if (!field.is('[data-required]')) {
+            return;
+        }
+
         switch (field.attr('data-qtype')) {
             case 'text':
-            case 'select': {
+            case 'list': {
                 let val = field.val();
 
-                isOk = isOk && val && val.trim().length > 0;
+                isOk = isOk && !!val && val.trim().length > 0;
                 break;
             }
 
             case 'number': {
-                isOK = isOk && !isNaN(field.val());
+                isOk = isOk && screeningNumber(field.val()) !== null;
+                break;
+            }
+
+            case 'radio': {
+                isOk = isOk && $(element).find(`[data-rel=screening-fields] input[data-qtype=radio][data-qid="${field.attr('data-qid')}"]:checked`).length > 0;
                 break;
             }
 
@@ -1103,6 +1136,46 @@ function validateScreeningQuestions() {
     });
 
     return isOk;
+}
+
+// The shape Apply Job reads: { screeningTemplateID, values: [{ screeningQuestionID, answer… }] }.
+function screeningAnswers() {
+    const container = $(element).find('[data-rel=screening-fields]');
+    const values = [];
+
+    container.find('[data-qid]').each( (i, el) => {
+        const field = $(el);
+        const screeningQuestionID = field.attr('data-qid');
+        const val = (field.val() || '').trim();
+
+        switch (field.attr('data-qtype')) {
+            case 'text':
+                val && values.push({ screeningQuestionID, answerText: val });
+                break;
+
+            case 'number':
+                screeningNumber(val) !== null && values.push({ screeningQuestionID, answerNum: screeningNumber(val) });
+                break;
+
+            case 'date':
+                val && values.push({ screeningQuestionID, answerDate: val });
+                break;
+
+            case 'bool':
+                values.push({ screeningQuestionID, answerBoolean: field.is(':checked') ? 1 : 0 });
+                break;
+
+            case 'list':
+                val && values.push({ screeningQuestionID, answerUUID: val });
+                break;
+
+            case 'radio':
+                field.is(':checked') && values.push({ screeningQuestionID, answerUUID: val });
+                break;
+        }
+    });
+
+    return values.length ? { screeningTemplateID: container.attr('data-template-id'), values } : undefined;
 }
 
 function checkForDuplicate(candidateID) {
@@ -1179,9 +1252,7 @@ const main = (w) => {
         candidateInfo = { ...candidateInfo, eMail: normalizeEmail(candidateInfo.eMail) };
         $(element).find('#emailAddress').val(candidateInfo.eMail);
 
-        return shazamme
-            .firebase()
-            .validateEmail(candidateInfo.eMail)
+        return checkEmailSignInMethods(candidateInfo.eMail)
             .catch( err => {
                 if (isInvalidEmailError(err)) {
                     return Promise.reject(err);
@@ -1308,7 +1379,7 @@ const main = (w) => {
             },
             application: {
                 ...referralFields(),
-                screeningAnswers: (data.config.showScreeningQuestions && typeof screeningAnswers === 'function' && screeningAnswers()) || undefined,
+                screeningAnswers: (data.config.showScreeningQuestions && screeningAnswers()) || undefined,
             },
             files: {
                 resume: !isTypingResume && uploadedFiles.resumeFile ? { name: uploadedFiles.resumeName, content: btoa(uploadedFiles.resumeFile) } : null,
