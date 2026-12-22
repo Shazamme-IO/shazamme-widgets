@@ -128,3 +128,17 @@ describe('settings and layout hooks', () => {
     expect(host.querySelector('[data-field="salary"]')?.textContent).toContain('<img');
   });
 });
+
+describe('hidden salary (isDisplaySalary)', () => {
+  it.each([false, 'false', 'FALSE', 0, '0', 'no', 'off', ' Off '])('%j hides the row on both cards', (v) => {
+    const fields = { salaryText: 'Competitive', salary: RANGE, isDisplaySalary: v };
+
+    expect(modernRow(fields)).toBeNull();
+    expect(classicRow(fields)).toBeNull();
+  });
+
+  it.each([true, 'true', 1, '1', 'yes', 'on', '', ' ', null, undefined, 'unexpected'])('%j shows the salary', (v) => {
+    expect(modernRow({ salary: RANGE, isDisplaySalary: v })).toBe(RANGE);
+    expect(classicRow({ salary: RANGE, isDisplaySalary: v })).toBe(RANGE);
+  });
+});

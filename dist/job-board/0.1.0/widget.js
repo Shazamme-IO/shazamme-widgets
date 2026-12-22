@@ -1,5 +1,5 @@
 /* shazamme-widgets — shazamme-widgets v0.1.0
- * Build 3befb38f9b02. Registers window.ShazammeWidget["<name>"].
+ * Build e79f3eea8732. Registers window.ShazammeWidget["<name>"].
  */
 "use strict";
 var __shazWidgetExport = (() => {
@@ -269,6 +269,18 @@ var __shazWidgetExport = (() => {
     return { jobs: await loadSiteJobs(shazamme, data, inEditor), source: "feed" };
   }
 
+  // core/config.ts
+  function coerceBool(value, fallback = false) {
+    if (typeof value === "boolean") return value;
+    if (typeof value === "string") {
+      const v = value.trim().toLowerCase();
+      if (v === "true" || v === "1" || v === "yes" || v === "on") return true;
+      if (v === "false" || v === "0" || v === "no" || v === "off" || v === "") return false;
+    }
+    if (typeof value === "number") return value !== 0;
+    return fallback;
+  }
+
   // core/salary.ts
   var SYMBOLS = { AUD: "$", USD: "$", NZD: "$", CAD: "$", SGD: "$", HKD: "$", GBP: "\xA3", EUR: "\u20AC", INR: "\u20B9", JPY: "\xA5", ZAR: "R" };
   var PER_YEAR = { hourly: 1976, daily: 230, weekly: 52, monthly: 12 };
@@ -283,8 +295,10 @@ var __shazWidgetExport = (() => {
     const n = parseFloat(str(v).replace(/[^0-9.-]/g, ""));
     return Number.isFinite(n) && n > 0 ? n : 0;
   }
-  function isHidden(f) {
-    return f.isDisplaySalary === false || str(f.isDisplaySalary).toLowerCase() === "false";
+  function isSalaryHidden(f) {
+    const v = f.isDisplaySalary;
+    if (v == null || typeof v === "string" && v.trim() === "") return false;
+    return !coerceBool(v, true);
   }
   function ends(f) {
     return { from: amount(f.salaryFrom) || amount(f.realSalaryFrom), to: amount(f.salaryTo) || amount(f.realSalaryTo) };
@@ -329,7 +343,7 @@ var __shazWidgetExport = (() => {
     return figuresIn(wording).some((n) => n === from || n === to);
   }
   function payLine(row) {
-    if (!row || typeof row !== "object" || isHidden(row)) return "";
+    if (!row || typeof row !== "object" || isSalaryHidden(row)) return "";
     const wording = str(row.salaryText);
     const range = salaryRange(row);
     if (wording && (statesPay(wording, row) || !SUFFIX_RE.test(wording))) return wording;
@@ -346,7 +360,7 @@ var __shazWidgetExport = (() => {
   }
   function annualPay(row) {
     var _a;
-    if (!row || typeof row !== "object" || isHidden(row)) return 0;
+    if (!row || typeof row !== "object" || isSalaryHidden(row)) return 0;
     const { from, to } = ends(row);
     const top = Math.max(from, to);
     return top * ((_a = PER_YEAR[str(row.salaryType).toLowerCase()]) != null ? _a : 1);

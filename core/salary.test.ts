@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { annualPay, hasCurrency, payLine, salaryRange, shownText } from './salary';
+import { annualPay, hasCurrency, isSalaryHidden, payLine, salaryRange, shownText } from './salary';
 
 // Rows as the Shazamme feed and the Duda "Jobs" collection send them (Demo 2, 27 Nov 2026): salaryText is only the
 // recruiter's extra wording after the amount, currencySymbol holds the code, and -1 or null means "no amount".
@@ -143,5 +143,26 @@ describe('shownText', () => {
 
   it('returns empty for missing and non-text values', () => {
     for (const v of [null, undefined, Number.NaN, {}, []]) expect(shownText(v)).toBe('');
+  });
+});
+
+describe('isSalaryHidden', () => {
+  it('hides on the config parser false values', () => {
+    for (const v of [false, 'false', 'False', 0, '0', 'no', 'off']) expect(isSalaryHidden({ isDisplaySalary: v })).toBe(true);
+  });
+
+  it('shows when the flag is true, missing, blank or unrecognised', () => {
+    for (const v of [true, 'true', 1, '1', 'yes', 'on', '', ' ', null, undefined, 'maybe']) {
+      expect(isSalaryHidden({ isDisplaySalary: v })).toBe(false);
+    }
+    expect(isSalaryHidden({})).toBe(false);
+  });
+
+  it('blanks payLine and annualPay for a hidden salary given as 0 or "off"', () => {
+    const row = { salaryFrom: 10000, salaryTo: 20000, currencyCode: 'GBP' };
+
+    expect(payLine({ ...row, isDisplaySalary: 0 })).toBe('');
+    expect(annualPay({ ...row, isDisplaySalary: 'off' })).toBe(0);
+    expect(payLine({ ...row, isDisplaySalary: true })).not.toBe('');
   });
 });

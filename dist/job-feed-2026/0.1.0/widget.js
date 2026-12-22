@@ -1,5 +1,5 @@
 /* shazamme-widgets — shazamme-widgets v0.1.0
- * Build 74115776b441. Registers window.ShazammeWidget["<name>"].
+ * Build 5842ba8ac6ef. Registers window.ShazammeWidget["<name>"].
  */
 
 var __shazWidgetExport = (() => {
@@ -64,6 +64,18 @@ var __shazWidgetExport = (() => {
     installScriptLoader();
   }
 
+  // core/config.ts
+  function coerceBool(value, fallback = false) {
+    if (typeof value === "boolean") return value;
+    if (typeof value === "string") {
+      const v = value.trim().toLowerCase();
+      if (v === "true" || v === "1" || v === "yes" || v === "on") return true;
+      if (v === "false" || v === "0" || v === "no" || v === "off" || v === "") return false;
+    }
+    if (typeof value === "number") return value !== 0;
+    return fallback;
+  }
+
   // core/salary.ts
   var SYMBOLS = { AUD: "$", USD: "$", NZD: "$", CAD: "$", SGD: "$", HKD: "$", GBP: "\xA3", EUR: "\u20AC", INR: "\u20B9", JPY: "\xA5", ZAR: "R" };
   var UNIT = { hourly: "per hour", daily: "per day", weekly: "per week", monthly: "per month" };
@@ -77,8 +89,10 @@ var __shazWidgetExport = (() => {
     const n = parseFloat(str(v).replace(/[^0-9.-]/g, ""));
     return Number.isFinite(n) && n > 0 ? n : 0;
   }
-  function isHidden(f2) {
-    return f2.isDisplaySalary === false || str(f2.isDisplaySalary).toLowerCase() === "false";
+  function isSalaryHidden(f2) {
+    const v = f2.isDisplaySalary;
+    if (v == null || typeof v === "string" && v.trim() === "") return false;
+    return !coerceBool(v, true);
   }
   function ends(f2) {
     return { from: amount(f2.salaryFrom) || amount(f2.realSalaryFrom), to: amount(f2.salaryTo) || amount(f2.realSalaryTo) };
@@ -123,7 +137,7 @@ var __shazWidgetExport = (() => {
     return figuresIn(wording).some((n) => n === from || n === to);
   }
   function payLine(row) {
-    if (!row || typeof row !== "object" || isHidden(row)) return "";
+    if (!row || typeof row !== "object" || isSalaryHidden(row)) return "";
     const wording = str(row.salaryText);
     const range = salaryRange(row);
     if (wording && (statesPay(wording, row) || !SUFFIX_RE.test(wording))) return wording;

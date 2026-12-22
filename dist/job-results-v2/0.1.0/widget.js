@@ -1,5 +1,5 @@
 /* shazamme-widgets — shazamme-widgets v0.1.0
- * Build 1eaa56e67ccd. Registers window.ShazammeWidget["<name>"].
+ * Build 8749bb1bfa08. Registers window.ShazammeWidget["<name>"].
  */
 (function(){
   if (typeof document === 'undefined') return;
@@ -678,10 +678,16 @@ var __shazWidgetExport = (() => {
     if (typeof v === "number" || BARE_NUMBER_RE.test(text)) return amount(text) ? text : "";
     return text;
   }
+  function isSalaryHidden(f) {
+    const v = f.isDisplaySalary;
+    if (v == null || typeof v === "string" && v.trim() === "") return false;
+    return !coerceBool(v, true);
+  }
 
   // widgets/job-results-v2/salary-line.ts
   function cardSalary(job, { wording }) {
     const row = job;
+    if (isSalaryHidden(row)) return "";
     const salary = shownText(row.salary);
     return wording ? shownText(row.salaryText) || salary : salary;
   }
