@@ -1,5 +1,5 @@
 /* shazamme-widgets — shazamme-widgets v0.1.0
- * Build d4e62a8e31f4. Registers window.ShazammeWidget["<name>"].
+ * Build bf45956d5756. Registers window.ShazammeWidget["<name>"].
  */
 
 var __shazWidgetExport = (() => {
@@ -794,14 +794,29 @@ Typed by the candidate on the website, ${(/* @__PURE__ */ new Date()).toLocaleDa
             action: "Get Screening Questions",
             templateID: (_b = j == null ? void 0 : j.data) == null ? void 0 : _b.screeningTemplateID
           }).then((res) => {
-            if (!res.status) {
+            const questions = screeningQuestionList(res);
+            if (!questions.length) {
               return;
             }
-            let el = res.response.map((q) => questionElement(q));
-            $(element).find("[data-rel=screening-fields]").empty().append(el);
+            let el = questions.map((q) => questionElement(q));
+            $(element).find("[data-rel=screening-fields]").attr("data-template-id", j.data.screeningTemplateID).empty().append(el);
           });
         }
       });
+    }
+    function screeningQuestionList(res) {
+      if (Array.isArray(res)) {
+        return res.map((r) => {
+          var _a;
+          return (_a = r == null ? void 0 : r.data) != null ? _a : r;
+        }).filter((q) => q == null ? void 0 : q.screeningQuestionID);
+      }
+      return (res == null ? void 0 : res.status) && Array.isArray(res.response) ? res.response.filter((q) => q == null ? void 0 : q.screeningQuestionID) : [];
+    }
+    const escapeQuestionText = (text) => $("<div></div>").text(text != null ? text : "").html();
+    const screeningNumber = (val) => val === "" || isNaN(Number(val)) ? null : Number(val);
+    function checkEmailSignInMethods(email) {
+      return Promise.resolve().then(() => shazamme.firebase().validateEmail(email));
     }
     function questionElement(q) {
       switch (q.questionType) {
@@ -809,8 +824,8 @@ Typed by the candidate on the website, ${(/* @__PURE__ */ new Date()).toLocaleDa
           return `
                  <div class="input-field-container">
                     <label>
-                        ${q.question}
-                        <input type="text" autocomplete="nope" data-qtype="text" data-qid="${q.screeningQuestionID}" />
+                        ${escapeQuestionText(q.question)}
+                        <input type="text" autocomplete="nope" data-qtype="text" data-qid="${q.screeningQuestionID}"${q.isMandatory === false ? "" : " data-required"} />
                     </label>
                 </div>
             `;
@@ -818,8 +833,8 @@ Typed by the candidate on the website, ${(/* @__PURE__ */ new Date()).toLocaleDa
           return `
                  <div class="input-field-container">
                     <label>
-                        ${q.question}
-                        <input type="number" autocomplete="nope" data-qtype="number" data-qid="${q.screeningQuestionID}" />
+                        ${escapeQuestionText(q.question)}
+                        <input type="number" autocomplete="nope" data-qtype="number" data-qid="${q.screeningQuestionID}"${q.isMandatory === false ? "" : " data-required"} />
                     </label>
                 </div>
             `;
@@ -827,8 +842,8 @@ Typed by the candidate on the website, ${(/* @__PURE__ */ new Date()).toLocaleDa
           return `
                  <div class="input-field-container">
                     <label>
-                        ${q.question}
-                        <input type="date" autocomplete="nope" data-qtype="date" data-qid="${q.screeningQuestionID}" />
+                        ${escapeQuestionText(q.question)}
+                        <input type="date" autocomplete="nope" data-qtype="date" data-qid="${q.screeningQuestionID}"${q.isMandatory === false ? "" : " data-required"} />
                     </label>
                 </div>
             `;
@@ -836,25 +851,25 @@ Typed by the candidate on the website, ${(/* @__PURE__ */ new Date()).toLocaleDa
           return `
                  <div class="input-field-container">
                     <label>
-                        ${q.question}
-                        <input type="checkbox" autocomplete="nope" data-qtype="bool" data-qid="${q.screeningQuestionID}" data-qid="${q.screeningQuestionID}" />
+                        ${escapeQuestionText(q.question)}
+                        <input type="checkbox" autocomplete="nope" data-qtype="bool" data-qid="${q.screeningQuestionID}"${q.isMandatory === false ? "" : " data-required"} />
                     </label>
                 </div>
             `;
         case "List": {
-          let opts = q.options.map((o) => `<option value="${o.screeningQuestionOptionsID}">${o.option}</option>`);
+          let opts = (q.options || []).map((o) => `<option value="${o.screeningQuestionOptionsID}">${escapeQuestionText(o.option)}</option>`);
           return `
                  <div class="input-field-container">
-                    <p>${q.question}</p>
-                    <select data-qtype="list" data-qid="${q.screeningQuestionID}">${opts.join("")}</select>
+                    <p>${escapeQuestionText(q.question)}</p>
+                    <select data-qtype="list" data-qid="${q.screeningQuestionID}"${q.isMandatory === false ? "" : " data-required"}><option value=""></option>${opts.join("")}</select>
                  </div>
             `;
         }
         case "Radio": {
-          let opts = q.options.map((o) => `<label><input type="radio" data-qtype="radio" name="${q.screeningQuestionID}" data-qid="${q.screeningQuestionID}" value="${o.screeningQuestionOptionsID}" />${o.option}</label>`);
+          let opts = (q.options || []).map((o) => `<label><input type="radio" data-qtype="radio" name="${q.screeningQuestionID}" data-qid="${q.screeningQuestionID}"${q.isMandatory === false ? "" : " data-required"} value="${o.screeningQuestionOptionsID}" />${escapeQuestionText(o.option)}</label>`);
           return `
                  <div class="input-field-container">
-                    <p> ${q.question}</p>
+                    <p> ${escapeQuestionText(q.question)}</p>
                     ${opts.join("")}
                  </div>
             `;
@@ -867,15 +882,22 @@ Typed by the candidate on the website, ${(/* @__PURE__ */ new Date()).toLocaleDa
       let isOk = true;
       $(element).find("[data-rel=screening-fields] input, [data-rel=screening-fields] select").each((i, el) => {
         let field = $(el);
+        if (!field.is("[data-required]")) {
+          return;
+        }
         switch (field.attr("data-qtype")) {
           case "text":
-          case "select": {
+          case "list": {
             let val = field.val();
-            isOk = isOk && val && val.trim().length > 0;
+            isOk = isOk && !!val && val.trim().length > 0;
             break;
           }
           case "number": {
-            isOK = isOk && !isNaN(field.val());
+            isOk = isOk && screeningNumber(field.val()) !== null;
+            break;
+          }
+          case "radio": {
+            isOk = isOk && $(element).find(`[data-rel=screening-fields] input[data-qtype=radio][data-qid="${field.attr("data-qid")}"]:checked`).length > 0;
             break;
           }
           case "date": {
@@ -886,6 +908,36 @@ Typed by the candidate on the website, ${(/* @__PURE__ */ new Date()).toLocaleDa
         }
       });
       return isOk;
+    }
+    function screeningAnswers() {
+      const container = $(element).find("[data-rel=screening-fields]");
+      const values = [];
+      container.find("[data-qid]").each((i, el) => {
+        const field = $(el);
+        const screeningQuestionID = field.attr("data-qid");
+        const val = (field.val() || "").trim();
+        switch (field.attr("data-qtype")) {
+          case "text":
+            val && values.push({ screeningQuestionID, answerText: val });
+            break;
+          case "number":
+            screeningNumber(val) !== null && values.push({ screeningQuestionID, answerNum: screeningNumber(val) });
+            break;
+          case "date":
+            val && values.push({ screeningQuestionID, answerDate: val });
+            break;
+          case "bool":
+            values.push({ screeningQuestionID, answerBoolean: field.is(":checked") ? 1 : 0 });
+            break;
+          case "list":
+            val && values.push({ screeningQuestionID, answerUUID: val });
+            break;
+          case "radio":
+            field.is(":checked") && values.push({ screeningQuestionID, answerUUID: val });
+            break;
+        }
+      });
+      return values.length ? { screeningTemplateID: container.attr("data-template-id"), values } : void 0;
     }
     function checkForDuplicate(candidateID) {
       return shazamme.site().then(
@@ -935,7 +987,7 @@ Typed by the candidate on the website, ${(/* @__PURE__ */ new Date()).toLocaleDa
         }
         candidateInfo = { ...candidateInfo, eMail: normalizeEmail(candidateInfo.eMail) };
         $(element).find("#emailAddress").val(candidateInfo.eMail);
-        return shazamme.firebase().validateEmail(candidateInfo.eMail).catch((err) => {
+        return checkEmailSignInMethods(candidateInfo.eMail).catch((err) => {
           if (isInvalidEmailError(err)) {
             return Promise.reject(err);
           }
@@ -1028,7 +1080,7 @@ Typed by the candidate on the website, ${(/* @__PURE__ */ new Date()).toLocaleDa
           },
           application: {
             ...referralFields(),
-            screeningAnswers: data.config.showScreeningQuestions && typeof screeningAnswers === "function" && screeningAnswers() || void 0
+            screeningAnswers: data.config.showScreeningQuestions && screeningAnswers() || void 0
           },
           files: {
             resume: !isTypingResume && uploadedFiles.resumeFile ? { name: uploadedFiles.resumeName, content: btoa(uploadedFiles.resumeFile) } : null,
