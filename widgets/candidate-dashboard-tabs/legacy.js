@@ -62,7 +62,24 @@ const Collection = {
     },
 }
 
-const maxUploadSize = (parseInt(data.config.maxUploadSize) || 10) * 1024 * 1024;
+// The shared CV rule (core/cv-upload.ts, Rick 28 Dec 2026): PDF, DOC or DOCX up to 10 MB. `maxUploadSize` can only lower the limit.
+const cvRule = shmCv.cvRule('', data.config.maxUploadSize);
+const maxUploadSize = cvRule.maxMb * 1024 * 1024;
+
+// Refuses a CV or cover letter that is not a PDF or Word document, or is too large, and empties the field. True when refused.
+function cvRejected(input, kind) {
+    const file = input?.files?.[0];
+    const problem = file ? shmCv.cvFileProblem(file, cvRule) : null;
+
+    if (!problem) {
+        return false;
+    }
+
+    alert((problem === 'size' && data.config.resumeSizeWarning) || `${shmCv.cvMessage(kind, cvRule)}.`);
+    $(input).val('');
+
+    return true;
+}
 
 function ShApi() {
     this.savedJobs = (candidateId) =>
@@ -586,12 +603,13 @@ ux.el.find('.editCand-candResumeFile').click(function(){
     ux.el.find('#candResumeUpload').trigger("click");
 });
 
+$(element).find('#candResumeUpload, #candCoverUpload').attr('accept', shmCv.cvAccept(cvRule));
+
 ux.el.find('#candResumeUpload').on('change', function(){
     let size = this.files[0]?.size;
 
-    if (size > maxUploadSize) {
-        alert( data.config.resumeSizeWarning || `Error! File too large, Should not exceed ${data.config.maxUploadSize || ''}mb`);
-        $(this).val('');
+    if (cvRejected(this, 'cv')) {
+        cvUpload = null;
 
         return;
     }
@@ -608,9 +626,8 @@ ux.el.find('#candResumeUpload').on('change', function(){
         return;
     }
 
-    if (size > maxUploadSize) {
-        alert( data.config.resumeSizeWarning || `Error! File too large, Should not exceed ${data.config.maxUploadSize || ''}mb`);
-        $(this).val('');
+    if (cvRejected(this, 'cv')) {
+        cvUpload = null;
 
         return;
     }
@@ -625,9 +642,8 @@ ux.el.find('#candResumeUpload').on('change', function(){
 ux.el.find('#candCoverUpload').on('change', function(){
     let size = this.files[0]?.size;
 
-    if (size > maxUploadSize) {
-        alert( data.config.resumeSizeWarning || `Error! File too large, Should not exceed ${data.config.maxUploadSize || ''}mb`);
-        $(this).val('');
+    if (cvRejected(this, 'cover')) {
+        coverUpload = null;
 
         return;
     }
@@ -645,9 +661,8 @@ ux.el.find('#candCoverUpload').on('change', function(){
         return;
     }
 
-    if (size > maxUploadSize) {
-        alert( data.config.resumeSizeWarning || `Error! File too large, Should not exceed ${data.config.maxUploadSize || ''}mb`);
-        $(this).val('');
+    if (cvRejected(this, 'cover')) {
+        coverUpload = null;
 
         return;
     }
@@ -661,6 +676,19 @@ ux.el.find('#candCoverUpload').on('change', function(){
 });
 
 ux.el.find('.editCand-saveDetails').click(function() {
+    // Checked again on save; a refused file is emptied, so its upload is dropped too.
+    if (cvRejected(ux.el.find('#candResumeUpload').get(0), 'cv')) {
+        cvUpload = null;
+
+        return;
+    }
+
+    if (cvRejected(ux.el.find('#candCoverUpload').get(0), 'cover')) {
+        coverUpload = null;
+
+        return;
+    }
+
     if(ux.el.find('#newPass').val() != ux.el.find('#confirmPass').val()){
         alert('Password does not match');
         return;

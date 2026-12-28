@@ -5,6 +5,7 @@
 // Registered by the build as window.ShazammeWidget["job-apply-2026"].
 
 import type { DudaData } from '../../core/config';
+import { cvMessage, cvRule, fileExtension, type CvKind } from '../../core/cv-upload';
 import { canRead, checkFile, parseCv, readFile, type CvFile } from './cv';
 import { emptyJob, emptyState, emptyStudy, FIELD_NAMES, hasContent, isEmail, mergeParsed, type FieldName, type FormState, type Job, type ParsedCv, type Study } from './form';
 import { clearLocal, loadLocal, saveLocal } from './recovery';
@@ -23,6 +24,7 @@ interface WidgetContext {
 const WIDGET_NAME = 'job-apply-2026';
 const SCREENING_PLUGIN = 'https://sdk.shazamme.io/js/plugin/screening-question/1.0.10/plugin.min.js';
 const PHONE_PLUGIN = 'https://sdk.shazamme.io/js/plugin/libphonenumber/1.10.54/plugin.min.js';
+const SEEK_RESUME = 'SEEK-resume';
 const LOCAL_SAVE_DELAY_MS = 600;
 const FLASH_MS = 2400;
 
@@ -265,11 +267,8 @@ class JobApplyForm {
 
   async takeCv(file: File | undefined): Promise<void> {
     if (!file) return;
-    const problem = checkFile(file, this.s.allowedResumeTypes, this.s.maxUploadSize);
-    if (problem) {
-      this.status('error', file.name, problem === 'size'
-        ? `${file.name} is over ${this.s.maxUploadSize}MB. Please choose a smaller file.`
-        : `${file.name} can't be used. Please choose a ${this.s.allowedResumeTypes.map((t) => t.toUpperCase()).join(', ')} file.`);
+    if (checkFile(file, this.s.allowedResumeTypes, this.s.maxUploadSize)) {
+      this.status('error', file.name, `${file.name} can't be used. ${this.uploadMessage('cv')}.`);
       return;
     }
     const token = ++this.parseToken;
@@ -304,6 +303,23 @@ class JobApplyForm {
     }
   }
 
+  private uploadMessage(kind: CvKind): string {
+    return cvMessage(kind, cvRule(this.s.allowedResumeTypes, this.s.maxUploadSize));
+  }
+
+  /** Checked again on submit: the CV saved on the candidate's profile may predate the rule. SEEK's CV and a
+   *  profile CV with no file extension are left to the server, as before. */
+  private uploadProblem(): string {
+    const fits = (name: string, size: number) => !checkFile({ name, size }, this.s.allowedResumeTypes, this.s.maxUploadSize);
+    if (this.cv && this.cv.name !== SEEK_RESUME && !fits(this.cv.name, this.cv.size)) return `${this.cv.name} can't be used. ${this.uploadMessage('cv')}.`;
+    const saved = this.savedCv?.name ?? '';
+    if (!this.cv && this.useSaved && fileExtension(saved) && !fits(saved, 0)) {
+      return `The resume saved on your profile (${saved}) can't be sent. ${this.uploadMessage('cv')}.`;
+    }
+    if (this.cover && !fits(this.cover.name, this.cover.size)) return `${this.cover.name} can't be used. ${this.uploadMessage('cover')}.`;
+    return '';
+  }
+
   private applyParsed(fields: Partial<ParsedCv>, name: string): void {
     const { state, filled } = mergeParsed(this.state, fields);
     this.state = state;
@@ -321,9 +337,9 @@ class JobApplyForm {
   private async takeCover(file: File | undefined): Promise<void> {
     if (!file) return;
     const label = this.q('[data-rel=cover-name]');
-    const problem = checkFile(file, this.s.allowedResumeTypes, this.s.maxUploadSize);
-    if (problem) {
-      if (label) label.textContent = problem === 'size' ? `That file is over ${this.s.maxUploadSize}MB.` : "That file type can't be used.";
+    if (checkFile(file, this.s.allowedResumeTypes, this.s.maxUploadSize)) {
+      this.cover = null;
+      if (label) label.textContent = `${this.uploadMessage('cover')}.`;
       return;
     }
     this.cover = await readFile(file).catch(() => null);
@@ -619,7 +635,7 @@ class JobApplyForm {
       take('email', 'eMail', 'email');
       take('phone', 'phone', 'mobile');
       if (typeof r.resume === 'string' && r.resume && !this.cv) {
-        this.cv = { name: 'SEEK-resume', base64: r.resume, size: Math.round(r.resume.length * 0.75) };
+        this.cv = { name: SEEK_RESUME, base64: r.resume, size: Math.round(r.resume.length * 0.75) };
         this.renderResume();
         this.status('filled', 'SEEK', 'We added your SEEK profile and resume. Please check your details.');
       }
@@ -686,8 +702,9 @@ class JobApplyForm {
     for (const n of FIELD_NAMES) this.fieldError(n, '');
     for (const [n, m] of errors) this.fieldError(n, m);
 
-    const needsResume = this.s.requireResume && !this.cv && !(this.useSaved && this.savedCv);
-    this.resumeError(needsResume ? 'Please add your resume.' : '');
+    const badUpload = this.uploadProblem();
+    const needsResume = Boolean(badUpload) || (this.s.requireResume && !this.cv && !(this.useSaved && this.savedCv));
+    this.resumeError(badUpload || (needsResume ? 'Please add your resume.' : ''));
     const approve = this.q<HTMLInputElement>('[data-rel=approve]');
     const notApproved = Boolean(approve && !approve.checked);
     const screeningOk = !this.screening || (this.screening.knockout() && this.screening.validate());

@@ -1,5 +1,6 @@
 // HTML for the form. Everything that came from a person, a CV or the job feed is escaped here.
 
+import { cvAccept, cvRule } from '../../core/cv-upload';
 import type { FieldName, FormState, Job, Study } from './form';
 import type { Settings } from './settings';
 
@@ -128,7 +129,7 @@ function section(key: string, title: string, body: string, action = ''): string 
 /** The whole form. Lists, chips and the CV status are re-rendered into their slots later. */
 export function formHtml(s: Settings, state: FormState, jobTitle: string, jobLineHtml: string): string {
   const f = state.fields;
-  const types = s.allowedResumeTypes.map((t) => `.${t}`).join(',');
+  const types = cvAccept(cvRule(s.allowedResumeTypes, s.maxUploadSize));
   const quick = `<section class="shm-ja26-section shm-ja26-quick" data-section="quick">
     <div class="shm-ja26-drop" data-rel="drop" tabindex="0" role="button" aria-describedby="shm-ja26-drop-hint">
       <span class="shm-ja26-drop-icon">${ICON.upload}</span>

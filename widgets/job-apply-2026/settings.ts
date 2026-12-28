@@ -1,6 +1,8 @@
 // Typed reader over the Duda Content Editor. Duda hands values as strings (sometimes real
 // booleans), so everything is coerced here. Every key read here is in a duda-ai-prompt file.
 
+import { CV_MAX_MB, cvExtensions, cvMaxMb } from '../../core/cv-upload';
+
 export interface Settings {
   // Setup
   thankYouPage: string;
@@ -81,12 +83,8 @@ export function localPath(v: string, d: string): string {
   return p.startsWith('/') ? p : `/${p}`;
 }
 
-const DEFAULT_TYPES = ['pdf', 'doc', 'docx', 'rtf', 'txt', 'odt'];
-
-export function extensionList(v: string): string[] {
-  const list = v.split(/[,;\s]+/).map((s) => s.trim().toLowerCase().replace(/^\./, '')).filter((s) => /^[a-z0-9]{2,5}$/.test(s));
-  return list.length ? [...new Set(list)] : DEFAULT_TYPES;
-}
+/** The site's own list, narrowed to the shared CV rule (core/cv-upload.ts); never wider than PDF, DOC, DOCX. */
+export const extensionList = (v: string): string[] => cvExtensions(v);
 
 const httpsUrl = (v: string): string => (/^https:\/\/[^\s<>"'\\]+$/i.test(v) ? v.replace(/\/+$/, '') : '');
 
@@ -114,7 +112,7 @@ export function readSettings(c: Config): Settings {
     requireResume: bool(c, 'requireResume', true),
     showCoverLetter: bool(c, 'showCoverLetter', true),
     allowedResumeTypes: extensionList(str(c, 'allowedResumeTypes')),
-    maxUploadSize: num(c, 'maxUploadSize', 10, 1, 25),
+    maxUploadSize: cvMaxMb(num(c, 'maxUploadSize', CV_MAX_MB, 1, CV_MAX_MB)),
     showScreeningQuestions: bool(c, 'showScreeningQuestions', true),
     profileToSummary: bool(c, 'profileToSummary', true),
 
@@ -137,7 +135,7 @@ export function readSettings(c: Config): Settings {
     heading: str(c, 'heading', 'Apply for {job}'),
     intro: str(c, 'intro', 'Add your CV and we will fill in the form for you. You can check and change everything before you apply.'),
     dropTitle: str(c, 'dropTitle', 'Drop your CV here or choose a file'),
-    dropHint: str(c, 'dropHint', 'PDF, Word or text, up to {size}MB'),
+    dropHint: str(c, 'dropHint', 'PDF or Word, up to {size} MB'),
     applyButtonText: str(c, 'applyButtonText', 'Submit application'),
     greeting: str(c, 'greeting', 'Welcome back'),
   };

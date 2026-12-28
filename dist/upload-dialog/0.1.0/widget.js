@@ -1,5 +1,5 @@
 /* shazamme-widgets — shazamme-widgets v0.1.0
- * Build 1b898cce357a. Registers window.ShazammeWidget["<name>"].
+ * Build a32981d48809. Registers window.ShazammeWidget["<name>"].
  */
 
 var __shazWidgetExport = (() => {
@@ -64,6 +64,66 @@ var __shazWidgetExport = (() => {
     installScriptLoader();
   }
 
+  // core/cv-upload.ts
+  var CV_EXTENSIONS = ["pdf", "doc", "docx"];
+  var CV_MAX_MB = 10;
+  var MIME_BY_EXTENSION = {
+    pdf: ["application/pdf", "application/x-pdf", "application/acrobat", "applications/vnd.pdf", "text/pdf", "text/x-pdf"],
+    doc: ["application/msword", "application/doc", "application/ms-doc", "application/vnd.ms-word", "application/x-msword"],
+    docx: ["application/vnd.openxmlformats-officedocument.wordprocessingml.document"]
+  };
+  var UNKNOWN_MIME = ["", "application/octet-stream", "binary/octet-stream", "application/x-unknown"];
+  var LABELS = { pdf: "PDF", doc: "Word document", docx: "Word document" };
+  var fileExtension = (name) => {
+    var _a, _b, _c;
+    return (_c = (_b = (_a = /\.([a-z0-9]+)$/i.exec(String(name != null ? name : "").trim())) == null ? void 0 : _a[1]) == null ? void 0 : _b.toLowerCase()) != null ? _c : "";
+  };
+  function cvExtensions(siteList) {
+    const asked = (Array.isArray(siteList) ? siteList : String(siteList != null ? siteList : "").split(/[,;\s]+/)).map((s) => String(s).trim().toLowerCase().replace(/^\./, "")).filter((s) => CV_EXTENSIONS.includes(s));
+    const list = [...new Set(asked)];
+    return list.length ? list : [...CV_EXTENSIONS];
+  }
+  function cvMaxMb(siteMb) {
+    const n = Number(siteMb);
+    return Number.isFinite(n) && n > 0 ? Math.min(n, CV_MAX_MB) : CV_MAX_MB;
+  }
+  var cvRule = (siteList, siteMb) => ({ extensions: cvExtensions(siteList), maxMb: cvMaxMb(siteMb) });
+  function cvAccept(rule = cvRule()) {
+    const mimes = rule.extensions.map((e) => {
+      var _a;
+      return (_a = MIME_BY_EXTENSION[e]) == null ? void 0 : _a[0];
+    }).filter((m) => Boolean(m));
+    return [...rule.extensions.map((e) => `.${e}`), ...new Set(mimes)].join(",");
+  }
+  var mimeFits = (ext, mime) => {
+    var _a;
+    return UNKNOWN_MIME.includes(mime) || ((_a = MIME_BY_EXTENSION[ext]) != null ? _a : []).includes(mime);
+  };
+  function cvFileProblem(file, rule = cvRule()) {
+    var _a;
+    if (!file) return "type";
+    const ext = fileExtension(file.name);
+    const mime = String((_a = file.type) != null ? _a : "").trim().toLowerCase().split(";")[0];
+    if (!ext || !rule.extensions.includes(ext) || !mimeFits(ext, mime)) return "type";
+    if (Number(file.size) > rule.maxMb * 1024 * 1024) return "size";
+    return null;
+  }
+  function cvTypesText(rule = cvRule()) {
+    var _a;
+    const labels = [...new Set(rule.extensions.map((e) => {
+      var _a2;
+      return (_a2 = LABELS[e]) != null ? _a2 : e.toUpperCase();
+    }))];
+    return labels.length > 1 ? `${labels.slice(0, -1).join(", ")} or ${labels[labels.length - 1]}` : (_a = labels[0]) != null ? _a : "";
+  }
+  var NOUN = { cv: "CV", cover: "cover letter", document: "document" };
+  function cvMessage(kind = "cv", rule = cvRule()) {
+    var _a;
+    const types = cvTypesText(rule);
+    const article = /^[aeiou]/i.test(types) ? "an" : "a";
+    return `Please upload your ${(_a = NOUN[kind]) != null ? _a : NOUN.cv} as ${article} ${types} (max ${rule.maxMb} MB)`;
+  }
+
   // dist/.gen/upload-dialog.index.js
   function legacyController(ctx) {
     ensureScriptLoader();
@@ -104,15 +164,56 @@ var __shazWidgetExport = (() => {
     const dialog = ux.el.find("[data-rel=dialog][data-dialog=file]");
     let main = (w) => {
       const maxUploadSize = (parseInt(data.config.maxUploadSize) || 10) * 1024 * 1024;
+      const cvRule2 = cvRule("", data.config.maxUploadSize);
       let defaultTypes = [];
+      let shownTypes = [];
+      let cvOnly = false;
+      let cvCover = false;
       let files = [];
       let site = null;
+      const typeId = (i) => (i == null ? void 0 : i.candidateFileTypeID) || (i == null ? void 0 : i.siteCandidateFileTypeID);
+      const isCvType = (t) => cvOnly || Boolean(t && (t === data.config.resumeFileType || t === data.config.coverLetterFileType)) || Boolean(shownTypes.find((i) => typeId(i) === t && (i.isResume || i.isCover)));
+      const selectedType = () => dialog.find("[data-rel=candidate-file-type]").val();
+      const cvMode = () => isCvType(selectedType());
+      const cvKind = () => {
+        const t = selectedType();
+        const isCover = t === data.config.coverLetterFileType || Boolean(shownTypes.find((i) => typeId(i) === t && i.isCover));
+        return cvCover || isCover && !cvOnly ? "cover" : "cv";
+      };
+      const warnFile = (title, message) => {
+        var _a;
+        return ((_a = site == null ? void 0 : site.alertDialog({ title, message })) == null ? void 0 : _a.appendTo(ux.el)) || alert($(`<div>${message}</div>`).text());
+      };
+      const setAccept = () => {
+        const input = dialog.find("input[type=file]");
+        if (input.attr("data-shm-accept") === void 0) {
+          input.attr("data-shm-accept", input.attr("accept") || "");
+        }
+        if (cvMode()) {
+          input.attr("accept", cvAccept(cvRule2));
+        } else if (input.attr("data-shm-accept")) {
+          input.attr("accept", input.attr("data-shm-accept"));
+        } else {
+          input.removeAttr("accept");
+        }
+      };
+      const cvRefused = (f) => {
+        const problem = cvMode() ? cvFileProblem(f, cvRule2) : null;
+        if (problem) {
+          warnFile("File not supported", `${cvMessage(cvKind(), cvRule2)}.`);
+        }
+        return Boolean(problem);
+      };
       dialog.parents("section").removeClass("hidden");
       w.sub(Message.uploadShow, (o) => {
         var _a;
         let t = (o == null ? void 0 : o.types) || defaultTypes;
         let d = (_a = (t == null ? void 0 : t.find((i) => i.siteCandidateFileTypeID === (o == null ? void 0 : o.defaultType))) || t[0]) == null ? void 0 : _a.siteCandidateFileTypeID;
         files = [];
+        shownTypes = t || [];
+        cvOnly = false;
+        cvOnly = (o == null ? void 0 : o.allow) === "cv" || !(o == null ? void 0 : o.types) && isCvType(o == null ? void 0 : o.defaultType);
+        cvCover = cvOnly && (o == null ? void 0 : o.allow) !== "cv" && (o == null ? void 0 : o.defaultType) === data.config.coverLetterFileType;
         showTypes(t);
         if (data.inEditor || (o == null ? void 0 : o.showFiles)) {
           shazamme.user().then((u) => showFiles(u == null ? void 0 : u.candidate)).then();
@@ -120,11 +221,20 @@ var __shazWidgetExport = (() => {
           dialog.find(".tab-bar").addClass("hidden");
         }
         dialog.find("[data-rel=candidate-file-type]").val(d);
+        setAccept();
         dialog.fadeIn().css("display", "flex");
       });
+      dialog.on("change", "[data-rel=candidate-file-type]", setAccept);
       dialog.find("input[type=file]").on("change", function() {
         var _a;
         let f = this.files[0];
+        if (!f) {
+          return;
+        }
+        if (cvRefused(f)) {
+          $(this).val("");
+          return;
+        }
         if (f.size > maxUploadSize) {
           let warning = data.config.warningFileSize || `Error! File too large, Should not exceed ${data.config.maxUploadSize || ""}mb`;
           ((_a = site == null ? void 0 : site.alertDialog({
@@ -159,6 +269,9 @@ var __shazWidgetExport = (() => {
         [...ev.originalEvent.dataTransfer.items || ev.originalEvent.dataTransfer.files].forEach((i) => {
           var _a;
           let f = i.getAsFile() || i;
+          if (!f || cvRefused(f)) {
+            return;
+          }
           if (f.size > maxUploadSize) {
             let warning = data.config.warningFileSize || `Error! File too large, Should not exceed ${data.config.maxUploadSize || ""}mb`;
             ((_a = site == null ? void 0 : site.alertDialog({
@@ -183,6 +296,9 @@ var __shazWidgetExport = (() => {
       });
       dialog.on("click", "[data-rel=button-save]", function() {
         if (files.length > 0) {
+          if (files.some((f) => cvRefused(f))) {
+            return;
+          }
           ux.showLoading();
           const t = dialog.find("[data-rel=candidate-file-type]").val();
           Promise.all(
@@ -235,7 +351,7 @@ var __shazWidgetExport = (() => {
       };
       let fileEl = (f) => $(`
             <article class="item-file">
-                <span class="text">${f.name || "(unknown)"}</span>
+                <span class="text">${$("<div>").text(f.name || "(unknown)").html()}</span>
                 <button class="action-remove" data-rel="action-remove"><span class="text">X</span></button>
             </article>
         `);
@@ -284,6 +400,9 @@ var __shazWidgetExport = (() => {
             ).off("click").on("click", ".item-file", function() {
               let el = $(this);
               let id = el.attr("data-id");
+              if (!data.inEditor && fileExtension(el.attr("data-name")) && cvRefused({ name: el.attr("data-name"), size: 0 })) {
+                return;
+              }
               if (data.inEditor) {
                 dialog.find("[data-rel=list-files]").empty();
                 dialog.fadeOut();

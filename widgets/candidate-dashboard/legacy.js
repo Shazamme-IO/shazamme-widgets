@@ -21,7 +21,24 @@ let numberChecker = document.getElementById("number");
 let lengthChecker = document.getElementById("length");
 let specialCharChecker = document.getElementById("specialChar");
 
-const maxUploadSize = (parseInt(data.config.maxUploadSize) || 10) * 1024 * 1024;
+// The shared CV rule (core/cv-upload.ts, Rick 28 Dec 2026): PDF, DOC or DOCX up to 10 MB. `maxUploadSize` can only lower the limit.
+const cvRule = shmCv.cvRule('', data.config.maxUploadSize);
+const maxUploadSize = cvRule.maxMb * 1024 * 1024;
+
+// Refuses a CV or cover letter that is not a PDF or Word document, or is too large, and empties the field. True when refused.
+function cvRejected(input, kind) {
+    const file = input?.files?.[0];
+    const problem = file ? shmCv.cvFileProblem(file, cvRule) : null;
+
+    if (!problem) {
+        return false;
+    }
+
+    alert((problem === 'size' && data.config.resumeSizeWarning) || `${shmCv.cvMessage(kind, cvRule)}.`);
+    $(input).val('');
+
+    return true;
+}
 
 let all = {};
 let importData = {};
@@ -659,12 +676,12 @@ const listenForEvents = () => {
         $(element).find('#candResumeUpload').trigger("click");
     });
 
+    $(element).find('#candResumeUpload, #candCoverUpload').attr('accept', shmCv.cvAccept(cvRule));
+
     $(element).find('#candResumeUpload').on('change', function(){
         let size = this.files[0]?.size;
 
-        if (size > maxUploadSize) {
-            alert( data.config.resumeSizeWarning || `Error! File too large, Should not exceed ${data.config.maxUploadSize || ''}mb`);
-            $(this).val('');
+        if (cvRejected(this, 'cv')) {
 
             return;
         }
@@ -678,9 +695,7 @@ const listenForEvents = () => {
             return;
         }
 
-        if (size > maxUploadSize) {
-            alert( data.config.resumeSizeWarning || `Error! File too large, Should not exceed ${data.config.maxUploadSize || ''}mb`);
-            $(this).val('');
+        if (cvRejected(this, 'cv')) {
 
             return;
         }
@@ -695,9 +710,7 @@ const listenForEvents = () => {
     $(element).find('#candCoverUpload').on('change', function(){
         let size = this.files[0]?.size;
 
-        if (size > maxUploadSize) {
-            alert( data.config.resumeSizeWarning || `Error! File too large, Should not exceed ${data.config.maxUploadSize || ''}mb`);
-            $(this).val('');
+        if (cvRejected(this, 'cover')) {
 
             return;
         }
@@ -711,9 +724,7 @@ const listenForEvents = () => {
             return;
         }
 
-        if (size > maxUploadSize) {
-            alert( data.config.resumeSizeWarning || `Error! File too large, Should not exceed ${data.config.maxUploadSize || ''}mb`);
-            $(this).val('');
+        if (cvRejected(this, 'cover')) {
 
             return;
         }
