@@ -1,5 +1,5 @@
 /* shazamme-widgets — shazamme-widgets v0.1.0
- * Build d4e62a8e31f4. Registers window.ShazammeWidget["<name>"].
+ * Build af933ee2f5e0. Registers window.ShazammeWidget["<name>"].
  */
 
 var __shazWidgetExport = (() => {
@@ -64,6 +64,66 @@ var __shazWidgetExport = (() => {
     installScriptLoader();
   }
 
+  // core/cv-upload.ts
+  var CV_EXTENSIONS = ["pdf", "doc", "docx"];
+  var CV_MAX_MB = 10;
+  var MIME_BY_EXTENSION = {
+    pdf: ["application/pdf", "application/x-pdf", "application/acrobat", "applications/vnd.pdf", "text/pdf", "text/x-pdf"],
+    doc: ["application/msword", "application/doc", "application/ms-doc", "application/vnd.ms-word", "application/x-msword"],
+    docx: ["application/vnd.openxmlformats-officedocument.wordprocessingml.document"]
+  };
+  var UNKNOWN_MIME = ["", "application/octet-stream", "binary/octet-stream", "application/x-unknown"];
+  var LABELS = { pdf: "PDF", doc: "Word document", docx: "Word document" };
+  var fileExtension = (name) => {
+    var _a, _b, _c;
+    return (_c = (_b = (_a = /\.([a-z0-9]+)$/i.exec(String(name != null ? name : "").trim())) == null ? void 0 : _a[1]) == null ? void 0 : _b.toLowerCase()) != null ? _c : "";
+  };
+  function cvExtensions(siteList) {
+    const asked = (Array.isArray(siteList) ? siteList : String(siteList != null ? siteList : "").split(/[,;\s]+/)).map((s) => String(s).trim().toLowerCase().replace(/^\./, "")).filter((s) => CV_EXTENSIONS.includes(s));
+    const list = [...new Set(asked)];
+    return list.length ? list : [...CV_EXTENSIONS];
+  }
+  function cvMaxMb(siteMb) {
+    const n = Number(siteMb);
+    return Number.isFinite(n) && n > 0 ? Math.min(n, CV_MAX_MB) : CV_MAX_MB;
+  }
+  var cvRule = (siteList, siteMb) => ({ extensions: cvExtensions(siteList), maxMb: cvMaxMb(siteMb) });
+  function cvAccept(rule = cvRule()) {
+    const mimes = rule.extensions.map((e) => {
+      var _a;
+      return (_a = MIME_BY_EXTENSION[e]) == null ? void 0 : _a[0];
+    }).filter((m) => Boolean(m));
+    return [...rule.extensions.map((e) => `.${e}`), ...new Set(mimes)].join(",");
+  }
+  var mimeFits = (ext, mime) => {
+    var _a;
+    return UNKNOWN_MIME.includes(mime) || ((_a = MIME_BY_EXTENSION[ext]) != null ? _a : []).includes(mime);
+  };
+  function cvFileProblem(file, rule = cvRule()) {
+    var _a;
+    if (!file) return "type";
+    const ext = fileExtension(file.name);
+    const mime = String((_a = file.type) != null ? _a : "").trim().toLowerCase().split(";")[0];
+    if (!ext || !rule.extensions.includes(ext) || !mimeFits(ext, mime)) return "type";
+    if (Number(file.size) > rule.maxMb * 1024 * 1024) return "size";
+    return null;
+  }
+  function cvTypesText(rule = cvRule()) {
+    var _a;
+    const labels = [...new Set(rule.extensions.map((e) => {
+      var _a2;
+      return (_a2 = LABELS[e]) != null ? _a2 : e.toUpperCase();
+    }))];
+    return labels.length > 1 ? `${labels.slice(0, -1).join(", ")} or ${labels[labels.length - 1]}` : (_a = labels[0]) != null ? _a : "";
+  }
+  var NOUN = { cv: "CV", cover: "cover letter", document: "document" };
+  function cvMessage(kind = "cv", rule = cvRule()) {
+    var _a;
+    const types = cvTypesText(rule);
+    const article = /^[aeiou]/i.test(types) ? "an" : "a";
+    return `Please upload your ${(_a = NOUN[kind]) != null ? _a : NOUN.cv} as ${article} ${types} (max ${rule.maxMb} MB)`;
+  }
+
   // dist/.gen/application-form.index.js
   function legacyController(ctx) {
     ensureScriptLoader();
@@ -104,16 +164,15 @@ var __shazWidgetExport = (() => {
     const uri = new URL(window.location.href);
     let isAcceptedPassword = false;
     let passwordInput = document.getElementById("passwordInput");
-    const maxUploadSize = (parseInt(data.config.maxUploadSize) || 10) * 1024 * 1024;
-    const DEFAULT_RESUME_EXTENSIONS = ["pdf", "doc", "docx", "rtf", "txt", "odt"];
-    const BLOCKED_MIME_PREFIXES = ["image/", "video/", "audio/"];
+    const cvRule2 = cvRule(data.config.allowedResumeTypes, data.config.maxUploadSize);
+    const maxUploadSize = cvRule2.maxMb * 1024 * 1024;
     const TYPED_RESUME_MIN_CHARS = 50;
     const TYPED_RESUME_MAX_CHARS = 2e4;
-    const allowedResumeTypes = parseExtensionList(data.config.allowedResumeTypes, DEFAULT_RESUME_EXTENSIONS);
+    const allowedResumeTypes = cvRule2.extensions;
     const allowTypedResume = data.config.allowTypedResume === true;
     let isTypingResume = false;
     let uploadReadTokens = { resume: 0, cover: 0 };
-    $(element).find("input#resume, input#cover").attr("accept", allowedResumeTypes.map((e) => `.${e}`).join(","));
+    $(element).find("input#resume, input#cover").attr("accept", cvAccept(cvRule2));
     setupTypedResume();
     installApplyLoader();
     if (data.config.showScreeningQuestions) {
@@ -336,29 +395,31 @@ var __shazWidgetExport = (() => {
     function isSubmitting() {
       return $(element).find(".submitApplicationBtn").hasClass("shm-submitting");
     }
-    function parseExtensionList(value, fallback) {
-      const list = String(value || "").split(/[,;\s]+/).map((s) => s.trim().toLowerCase().replace(/^\./, "")).filter((s) => /^[a-z0-9]+$/.test(s));
-      return list.length ? list : fallback;
-    }
-    function fileExtension(name) {
-      const m = /\.([a-z0-9]+)$/i.exec(String(name || "").trim());
-      return m ? m[1].toLowerCase() : "";
-    }
-    function isAllowedResumeFile(file, allowed) {
-      const list = allowed || allowedResumeTypes;
-      const ext = fileExtension(file == null ? void 0 : file.name);
-      if (!ext || !list.includes(ext)) {
-        return false;
-      }
-      const mime = String(file.type || "").toLowerCase();
-      return !BLOCKED_MIME_PREFIXES.some((p) => mime.startsWith(p));
+    function isAllowedResumeFile(file) {
+      return cvFileProblem({ name: file == null ? void 0 : file.name, type: file == null ? void 0 : file.type, size: 0 }, cvRule2) === null;
     }
     function allowedListText() {
-      return allowedResumeTypes.map((e) => e.toUpperCase()).join(", ");
+      return cvTypesText(cvRule2);
+    }
+    function uploadBlocked() {
+      var _a;
+      const inputs = [["resume", "input#resume"], ["cover", "input#cover"]];
+      for (const [type, selector] of inputs) {
+        if (type == "resume" && isTypingResume) {
+          continue;
+        }
+        const input = $(element).find(selector).get(0);
+        const file = (_a = input == null ? void 0 : input.files) == null ? void 0 : _a[0];
+        if (file && cvFileProblem(file, cvRule2)) {
+          acceptUpload(input, type);
+          return true;
+        }
+      }
+      return false;
     }
     function resumeTypeWarning(type) {
       const isCover = type == "cover";
-      const base = (isCover ? data.config.coverTypeWarning : data.config.resumeTypeWarning) || `This file format is not supported. Please upload your ${isCover ? "cover letter" : "resume"} in one of these formats: ${allowedListText()}.`;
+      const base = (isCover ? data.config.coverTypeWarning : data.config.resumeTypeWarning) || `${cvMessage(isCover ? "cover" : "cv", cvRule2)}.`;
       const offer = data.config.typedResumeOffer || `Don't have your resume in one of these formats? Select "Type your resume" and enter it as text instead.`;
       return allowTypedResume && !isCover ? `${base}
 
@@ -393,7 +454,7 @@ ${offer}` : base;
       if (file.size > maxUploadSize) {
         clearUpload(type);
         $(input).val("");
-        rejectUpload(input, type == "cover" && data.config.coverSizeWarning || data.config.resumeSizeWarning || `Error! File too large, Should not exceed ${data.config.maxUploadSize || ""}mb`, data.config.resumeSizeTitle || "File too large");
+        rejectUpload(input, type == "cover" && data.config.coverSizeWarning || data.config.resumeSizeWarning || `${cvMessage(type == "cover" ? "cover" : "cv", cvRule2)}.`, data.config.resumeSizeTitle || "File too large");
         return false;
       }
       const radio = type == "resume" ? $("input[type=radio][name=uploadTypeResume][value=uploadResume]") : $("input[type=radio][name=uploadTypeCover][value=uploadCover]");
@@ -1081,6 +1142,9 @@ Typed by the candidate on the website, ${(/* @__PURE__ */ new Date()).toLocaleDa
             return;
           }
           uploadedFiles = { ...uploadedFiles, resumeFile: typed.content, resumeName: typed.name };
+        }
+        if (uploadBlocked()) {
+          return;
         }
         let hasResumeFileElement = document.querySelector("input#resume[type=file]");
         let hasCoverFileElement = document.querySelector("input#cover[type=file]");

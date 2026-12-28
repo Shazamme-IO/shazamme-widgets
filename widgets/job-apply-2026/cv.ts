@@ -2,6 +2,7 @@
 // The file itself is what gets attached to the application; reading it is only a shortcut
 // to fill the form, so every failure here leaves the candidate with a working form.
 
+import { cvFileProblem, cvRule, fileExtension, type CvProblem } from '../../core/cv-upload';
 import type { ParsedCv } from './form';
 
 export interface CvFile {
@@ -14,20 +15,15 @@ export interface CvFile {
 /** The API refuses bodies over 4.5MB, so files over 3MB are attached but not read. */
 export const MAX_READ_BYTES = 3 * 1024 * 1024;
 const PARSE_TIMEOUT_MS = 35_000;
-const BLOCKED_MIME = ['video/', 'audio/'];
 const IMAGE_TYPES = ['png', 'jpg', 'jpeg', 'webp'];
 
-export const extensionOf = (name: string): string => /\.([a-z0-9]+)$/i.exec(name.trim())?.[1]?.toLowerCase() ?? '';
+export const extensionOf = (name: string): string => fileExtension(name);
 
-export type FileProblem = 'type' | 'size' | null;
+export type FileProblem = CvProblem;
 
+/** The shared CV rule (core/cv-upload.ts): extension, MIME type and size; `allowed` and `maxMb` can only narrow it. */
 export function checkFile(file: { name: string; size: number; type?: string }, allowed: string[], maxMb: number): FileProblem {
-  const ext = extensionOf(file.name);
-  const mime = (file.type ?? '').toLowerCase();
-  if (!ext || !allowed.includes(ext) || BLOCKED_MIME.some((p) => mime.startsWith(p))) return 'type';
-  if (mime.startsWith('image/') && !IMAGE_TYPES.includes(ext)) return 'type';
-  if (file.size > maxMb * 1024 * 1024) return 'size';
-  return null;
+  return cvFileProblem(file, cvRule(allowed, maxMb));
 }
 
 /** The same clean-up the old form applied to uploaded file names. */

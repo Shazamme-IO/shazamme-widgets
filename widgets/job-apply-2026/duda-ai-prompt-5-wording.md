@@ -9,7 +9,7 @@ Top of the form
 
 CV box
 - CV box title | key: dropTitle | type: text | default: Drop your CV here or choose a file | help: The main line in the CV box.
-- CV box hint | key: dropHint | type: text | default: PDF, Word or text, up to {size}MB | help: {size} is replaced by the largest file size.
+- CV box hint | key: dropHint | type: text | default: PDF or Word, up to {size} MB | help: {size} is replaced by the largest file size.
 
 Other ways to apply
 - Show Apply with SEEK | key: showSeek | type: toggle | default: false | help: Needs SEEK set up for this site by Shazamme.

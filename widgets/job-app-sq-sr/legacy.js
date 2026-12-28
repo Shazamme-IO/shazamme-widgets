@@ -29,7 +29,24 @@ const Message = {
     submit: 'application-screening-form-submit',
 }
 
-const maxUploadSize = (parseInt(data.config.maxUploadSize) || 10) * 1024 * 1024;
+// The shared CV rule (core/cv-upload.ts, Rick 28 Dec 2026): PDF, DOC or DOCX up to 10 MB. `maxUploadSize` can only lower the limit.
+const cvRule = shmCv.cvRule('', data.config.maxUploadSize);
+const maxUploadSize = cvRule.maxMb * 1024 * 1024;
+
+// Refuses a CV or cover letter that is not a PDF or Word document, or is too large, and empties the field. True when refused.
+function cvRejected(input, kind) {
+    const file = input?.files?.[0];
+    const problem = file ? shmCv.cvFileProblem(file, cvRule) : null;
+
+    if (!problem) {
+        return false;
+    }
+
+    alert((problem === 'size' && data.config.resumeSizeWarning) || `${shmCv.cvMessage(kind, cvRule)}.`);
+    $(input).val('');
+
+    return true;
+}
 
 if (data.config.showScreeningQuestions) {
     showScreeningQuestions();
@@ -174,13 +191,21 @@ function convertBinaryString(fileUpload,type){
     }
 }
 
+$(element).find('input#resume, input#cover').attr('accept', shmCv.cvAccept(cvRule));
+
+// Screening File questions that ask for a CV (data-cv) are refused on select like the resume field.
+$(element)
+    .off('change.shmCv')
+    .on('change.shmCv', '[data-rel=screening-fields] input[type=file][data-cv]', function() {
+        cvRejected(this, 'cv');
+    });
+
 $(element).find("input#resume").on('change', function(){
     let file = this;
     let size = file.files[0]?.size;
 
-    if (size > maxUploadSize) {
-        alert( data.config.resumeSizeWarning || `Error! File too large, Should not exceed ${data.config.maxUploadSize || ''}mb`);
-        $(file).val('');
+    if (cvRejected(file, 'cv')) {
+        uploadedFiles = Object.fromEntries(Object.entries(uploadedFiles).filter( ([k]) => k !== 'resumeFile' && k !== 'resumeName' ));
 
         return;
     }
@@ -194,9 +219,8 @@ $(element).find("input#resume").on('change', function(){
         return;
     }
 
-    if (size > maxUploadSize) {
-        alert( data.config.resumeSizeWarning || `Error! File too large, Should not exceed ${data.config.maxUploadSize || ''}mb`);
-        $(file).val('');
+    if (cvRejected(file, 'cv')) {
+        uploadedFiles = Object.fromEntries(Object.entries(uploadedFiles).filter( ([k]) => k !== 'resumeFile' && k !== 'resumeName' ));
 
         return;
     }
@@ -208,9 +232,8 @@ $(element).find("input#cover").on('change', function(){
     let file = this;
     let size = file.files[0]?.size;
 
-    if (size > maxUploadSize) {
-        alert( data.config.resumeSizeWarning || `Error! File too large, Should not exceed ${data.config.maxUploadSize || ''}mb`);
-        $(file).val('');
+    if (cvRejected(file, 'cover')) {
+        uploadedFiles = Object.fromEntries(Object.entries(uploadedFiles).filter( ([k]) => k !== 'coverLetterFile' && k !== 'coverLetterFileName' ));
 
         return;
     }
@@ -224,9 +247,8 @@ $(element).find("input#cover").on('change', function(){
         return;
     }
 
-    if (size > maxUploadSize) {
-        alert( data.config.resumeSizeWarning || `Error! File too large, Should not exceed ${data.config.maxUploadSize || ''}mb`);
-        $(file).val('');
+    if (cvRejected(file, 'cover')) {
+        uploadedFiles = Object.fromEntries(Object.entries(uploadedFiles).filter( ([k]) => k !== 'coverLetterFile' && k !== 'coverLetterFileName' ));
 
         return;
     }
@@ -304,6 +326,11 @@ function checkFileUploaded(element,shouldUpload,file){
             alert(notif);
             throw new Error(notif)
             return null;
+        }
+        if (cvRejected(element, file == "resume" ? 'cv' : 'cover')) {
+            buttonAction("stop");
+            $(element).find('.fcLoader').removeClass('fcLoadingSeek');
+            throw new Error('file type not allowed');
         }
         //RETURN THE FILE WHICH IS UPLOADED
         return element.files[0];
@@ -1059,7 +1086,7 @@ function screeningQuestions(candidateID) {
                             ${q.question}
                             ${q.isMandatory ? '*' : ''}
                         </p>
-                            <input type="file" autocomplete="nope" data-qtype="file" data-qid="${q.sRQuestionsID}" ${q.isMandatory ? 'required' : ''} />
+                            <input type="file" autocomplete="nope" data-qtype="file" data-qid="${q.sRQuestionsID}" ${q.isMandatory ? 'required' : ''} ${shmCv.isCvQuestion(q.question) ? `data-cv="1" accept="${shmCv.cvAccept(cvRule)}"` : ''} />
                         </label>
                         <div class="sq-help-text" ${q.isHelpTextCollapse ? 'collapsible' : ''}>
                             <p class="text-main">${q.helpText || ''}</p>
@@ -1213,6 +1240,10 @@ function screeningQuestions(candidateID) {
                 case 'file': {
                     let file = field.get(0).files.length > 0 && field.get(0).files[0];
 
+                    if (file && field.is('[data-cv]') && shmCv.cvFileProblem(file, cvRule)) {
+                        return Promise.resolve();
+                    }
+
                     if (file) {
                         sender._readFile(file).then( val => {
                             sender._answers[field.attr('data-qid')] = {
@@ -1308,7 +1339,7 @@ function screeningQuestions(candidateID) {
                 }
 
                 case 'file': {
-                    isOk = isOk && field.get(0).files.length > 0;
+                    isOk = isOk && field.get(0).files.length > 0 && !(field.is('[data-cv]') && shmCv.cvFileProblem(field.get(0).files[0], cvRule));
                     break;
                 }
             }

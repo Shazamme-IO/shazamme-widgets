@@ -202,6 +202,27 @@ describe('CV', () => {
     expect($(element, '[data-rel=cv-status]').textContent).toContain("can't be used");
     expect(element.querySelector('.shm-ja26-attached-name')).toBeNull();
   });
+
+  it('only offers PDF and Word files, and refuses a video or an .odt with the plain message', async () => {
+    const { element } = await mount({ allowedResumeTypes: 'pdf,doc,docx,rtf,txt,odt', maxUploadSize: '25' });
+    expect($<HTMLInputElement>(element, '[data-rel=cv-input]').accept).toBe('.pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+    expect($<HTMLInputElement>(element, '[data-rel=cover-input]').accept).toContain('.docx');
+    for (const name of ['my-cv.mp4', 'Blank-Doc.odt']) {
+      await chooseCv(element, name);
+      expect($(element, '[data-rel=cv-status]').textContent).toContain('Please upload your CV as a PDF or Word document (max 10 MB)');
+      expect(element.querySelector('.shm-ja26-attached-name')).toBeNull();
+    }
+    expect(api.mock.calls.some((c) => String(c[0]).includes('cv-parse'))).toBe(false);
+  });
+
+  it('refuses a cover letter of the wrong type', async () => {
+    const { element } = await mount();
+    const input = $<HTMLInputElement>(element, '[data-rel=cover-input]');
+    Object.defineProperty(input, 'files', { configurable: true, value: [new File(['x'], 'cover.odt', { type: 'application/vnd.oasis.opendocument.text' })] });
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+    for (let i = 0; i < 10; i++) await tick(5);
+    expect($(element, '[data-rel=cover-name]').textContent).toContain('Please upload your cover letter as a PDF or Word document (max 10 MB)');
+  });
 });
 
 describe('applying', () => {
@@ -252,6 +273,16 @@ describe('applying', () => {
     expect(actions(sdk)).toEqual(['Get Job Applications', 'Edit Candidate Info', 'Apply Job']);
     const apply = sdk.submit.mock.calls.find((c) => c[0].action === 'Apply Job')![0];
     expect(apply.application).toMatchObject({ resumeFile: 'U0FWRUQ=', resumeFileName: 'saved.pdf' });
+  });
+
+  it('will not send a saved profile CV in a format the ATS refuses, and asks for a new one', async () => {
+    const candidate = { candidateID: 'C1', firstName: 'Jane', surname: 'Citizen', eMail: 'jane@example.com', phone: '0400000000', cVFileContent: 'U0FWRUQ=', cVFileName: 'Blank-Doc.odt' };
+    const sdk = fakeSdk({ user: vi.fn(async () => ({ candidate })) });
+    const { element } = await mount({}, { sdk });
+    await submit(element);
+    expect(actions(sdk)).not.toContain('Apply Job');
+    expect($(element, '[data-rel=resume-error]').textContent).toContain('Blank-Doc.odt');
+    expect($(element, '[data-rel=resume-error]').textContent).toContain('PDF or Word document');
   });
 
   it('tells a candidate who already applied, without applying again', async () => {

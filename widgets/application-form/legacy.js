@@ -50,20 +50,19 @@ const uri = new URL(window.location.href);
 let isAcceptedPassword = false;
 let passwordInput = document.getElementById('passwordInput');
 
-const maxUploadSize = (parseInt(data.config.maxUploadSize) || 10) * 1024 * 1024;
+// The shared CV rule (core/cv-upload.ts, Rick 28 Dec 2026): PDF, DOC or DOCX up to 10 MB. The site's
+// `allowedResumeTypes` and `maxUploadSize` settings can narrow it, never widen it.
+const cvRule = shmCv.cvRule(data.config.allowedResumeTypes, data.config.maxUploadSize);
+const maxUploadSize = cvRule.maxMb * 1024 * 1024;
 
-// Resume file types (support ticket 14215). A site can narrow the list with the
-// `allowedResumeTypes` setting, e.g. "pdf,docx,rtf,txt"; empty = the default list.
-const DEFAULT_RESUME_EXTENSIONS = ['pdf', 'doc', 'docx', 'rtf', 'txt', 'odt'];
-const BLOCKED_MIME_PREFIXES = ['image/', 'video/', 'audio/'];
 const TYPED_RESUME_MIN_CHARS = 50;
 const TYPED_RESUME_MAX_CHARS = 20000;
-const allowedResumeTypes = parseExtensionList(data.config.allowedResumeTypes, DEFAULT_RESUME_EXTENSIONS);
+const allowedResumeTypes = cvRule.extensions;
 const allowTypedResume = data.config.allowTypedResume === true;
 let isTypingResume = false;
 let uploadReadTokens = { resume: 0, cover: 0 };
 
-$(element).find('input#resume, input#cover').attr('accept', allowedResumeTypes.map( e => `.${e}` ).join(','));
+$(element).find('input#resume, input#cover').attr('accept', shmCv.cvAccept(cvRule));
 setupTypedResume();
 installApplyLoader();
 
@@ -358,42 +357,41 @@ function isSubmitting() {
     return $(element).find('.submitApplicationBtn').hasClass('shm-submitting');
 }
 
-function parseExtensionList(value, fallback) {
-    const list = String(value || '')
-        .split(/[,;\s]+/)
-        .map( s => s.trim().toLowerCase().replace(/^\./, '') )
-        .filter( s => /^[a-z0-9]+$/.test(s) );
-
-    return list.length ? list : fallback;
-}
-
-function fileExtension(name) {
-    const m = /\.([a-z0-9]+)$/i.exec(String(name || '').trim());
-
-    return m ? m[1].toLowerCase() : '';
-}
-
-function isAllowedResumeFile(file, allowed) {
-    const list = allowed || allowedResumeTypes;
-    const ext = fileExtension(file?.name);
-
-    if (!ext || !list.includes(ext)) {
-        return false;
-    }
-
-    const mime = String(file.type || '').toLowerCase();
-
-    return !BLOCKED_MIME_PREFIXES.some( p => mime.startsWith(p) );
+// Extension and MIME type only; size is checked separately so it gets its own message.
+function isAllowedResumeFile(file) {
+    return shmCv.cvFileProblem({ name: file?.name, type: file?.type, size: 0 }, cvRule) === null;
 }
 
 function allowedListText() {
-    return allowedResumeTypes.map( e => e.toUpperCase() ).join(', ');
+    return shmCv.cvTypesText(cvRule);
+}
+
+// Submit checks the chosen files again, so nothing that slipped past the change event reaches the ATS.
+function uploadBlocked() {
+    const inputs = [['resume', 'input#resume'], ['cover', 'input#cover']];
+
+    for (const [type, selector] of inputs) {
+        if (type == 'resume' && isTypingResume) {
+            continue;
+        }
+
+        const input = $(element).find(selector).get(0);
+        const file = input?.files?.[0];
+
+        if (file && shmCv.cvFileProblem(file, cvRule)) {
+            acceptUpload(input, type);
+
+            return true;
+        }
+    }
+
+    return false;
 }
 
 function resumeTypeWarning(type) {
     const isCover = type == "cover";
     const base = (isCover ? data.config.coverTypeWarning : data.config.resumeTypeWarning)
-        || `This file format is not supported. Please upload your ${isCover ? 'cover letter' : 'resume'} in one of these formats: ${allowedListText()}.`;
+        || `${shmCv.cvMessage(isCover ? 'cover' : 'cv', cvRule)}.`;
     const offer = data.config.typedResumeOffer || 'Don\'t have your resume in one of these formats? Select "Type your resume" and enter it as text instead.';
 
     return allowTypedResume && !isCover ? `${base}\n\n${offer}` : base;
@@ -442,7 +440,7 @@ function acceptUpload(input, type) {
     if (file.size > maxUploadSize) {
         clearUpload(type);
         $(input).val('');
-        rejectUpload(input, (type == "cover" && data.config.coverSizeWarning) || data.config.resumeSizeWarning || `Error! File too large, Should not exceed ${data.config.maxUploadSize || ''}mb`, data.config.resumeSizeTitle || 'File too large');
+        rejectUpload(input, (type == "cover" && data.config.coverSizeWarning) || data.config.resumeSizeWarning || `${shmCv.cvMessage(type == "cover" ? 'cover' : 'cv', cvRule)}.`, data.config.resumeSizeTitle || 'File too large');
 
         return false;
     }
@@ -1370,6 +1368,10 @@ const main = (w) => {
             }
 
             uploadedFiles = { ...uploadedFiles, resumeFile: typed.content, resumeName: typed.name };
+        }
+
+        if (uploadBlocked()) {
+            return;
         }
 
         //EITHER OF THE TWO SHOULD BE UPLOADED IF NOT RETURN NULL SO WE CANT PUSH IT TO GLOBAL FILE OBJECT

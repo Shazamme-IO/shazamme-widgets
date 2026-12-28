@@ -61,9 +61,53 @@ const dialog = ux.el.find('[data-rel=dialog][data-dialog=file]');
 
 let main = (w) => {
     const maxUploadSize = (parseInt(data.config.maxUploadSize) || 10) * 1024 * 1024;
+    // CV and cover letter types follow the shared CV rule (core/cv-upload.ts): PDF, DOC or DOCX up to 10 MB.
+    // Other document types keep the site's own size limit and any file type.
+    const cvRule = shmCv.cvRule('', data.config.maxUploadSize);
     let defaultTypes = [];
+    let shownTypes = [];
+    let cvOnly = false;
     let files = [];
     let site = null;
+
+    const typeId = (i) => i?.candidateFileTypeID || i?.siteCandidateFileTypeID;
+    const isCvType = (t) => cvOnly
+        || Boolean(t && (t === data.config.resumeFileType || t === data.config.coverLetterFileType))
+        || Boolean(shownTypes.find( i => typeId(i) === t && (i.isResume || i.isCover) ));
+    const selectedType = () => dialog.find('[data-rel=candidate-file-type]').val();
+    const cvMode = () => isCvType(selectedType());
+    const cvKind = () => {
+        const t = selectedType();
+        const isCover = t === data.config.coverLetterFileType || Boolean(shownTypes.find( i => typeId(i) === t && i.isCover ));
+
+        return isCover && !cvOnly ? 'cover' : 'cv';
+    };
+    const warnFile = (title, message) => site?.alertDialog({ title, message })?.appendTo(ux.el) || alert($(`<div>${message}</div>`).text());
+    const setAccept = () => {
+        const input = dialog.find('input[type=file]');
+
+        if (input.attr('data-shm-accept') === undefined) {
+            input.attr('data-shm-accept', input.attr('accept') || '');
+        }
+
+        if (cvMode()) {
+            input.attr('accept', shmCv.cvAccept(cvRule));
+        } else if (input.attr('data-shm-accept')) {
+            input.attr('accept', input.attr('data-shm-accept'));
+        } else {
+            input.removeAttr('accept');
+        }
+    };
+    // True (and the candidate is told) when a CV or cover letter is not a PDF or Word document, or is too large.
+    const cvRefused = (f) => {
+        const problem = cvMode() ? shmCv.cvFileProblem(f, cvRule) : null;
+
+        if (problem) {
+            warnFile('File not supported', `${shmCv.cvMessage(cvKind(), cvRule)}.`);
+        }
+
+        return Boolean(problem);
+    };
 
     dialog.parents('section').removeClass('hidden');
 
@@ -72,6 +116,8 @@ let main = (w) => {
         let d = (t?.find( i => i.siteCandidateFileTypeID === o?.defaultType ) || t[0])?.siteCandidateFileTypeID;
 
         files = [];
+        shownTypes = t || [];
+        cvOnly = o?.allow === 'cv';
 
         showTypes(t);
 
@@ -84,12 +130,25 @@ let main = (w) => {
         }
 
         dialog.find('[data-rel=candidate-file-type]').val(d);
+        setAccept();
         dialog.fadeIn().css('display', 'flex');
     });
+
+    dialog.on('change', '[data-rel=candidate-file-type]', setAccept);
 
     dialog.find("input[type=file]")
         .on('change', function() {
             let f = this.files[0];
+
+            if (!f) {
+                return;
+            }
+
+            if (cvRefused(f)) {
+                $(this).val('');
+
+                return;
+            }
 
             if (f.size > maxUploadSize) {
                 let warning = data.config.warningFileSize || `Error! File too large, Should not exceed ${data.config.maxUploadSize || ''}mb`;
@@ -143,6 +202,10 @@ let main = (w) => {
             [...(ev.originalEvent.dataTransfer.items || ev.originalEvent.dataTransfer.files)].forEach( i => {
                 let f = i.getAsFile() || i;
 
+                if (!f || cvRefused(f)) {
+                    return;
+                }
+
                 if (f.size > maxUploadSize) {
                     let warning = data.config.warningFileSize || `Error! File too large, Should not exceed ${data.config.maxUploadSize || ''}mb`;
 
@@ -177,6 +240,11 @@ let main = (w) => {
     dialog
         .on('click', '[data-rel=button-save]', function() {
             if (files.length > 0) {
+                // The type can change after files are added, so a CV type checks them all again.
+                if (files.some( f => cvRefused(f) )) {
+                    return;
+                }
+
                 ux.showLoading();
 
                 const t = dialog.find('[data-rel=candidate-file-type]').val();
@@ -246,7 +314,7 @@ let main = (w) => {
     let fileEl = (f) =>
         $(`
             <article class="item-file">
-                <span class="text">${f.name || '(unknown)'}</span>
+                <span class="text">${$('<div>').text(f.name || '(unknown)').html()}</span>
                 <button class="action-remove" data-rel="action-remove"><span class="text">X</span></button>
             </article>
         `);
@@ -313,6 +381,11 @@ let main = (w) => {
                         .on('click', '.item-file', function() {
                             let el = $(this);
                             let id = el.attr('data-id');
+
+                            // A saved CV in a format the ATS refuses (an old .odt) is not sent again.
+                            if (!data.inEditor && shmCv.fileExtension(el.attr('data-name')) && cvRefused({ name: el.attr('data-name'), size: 0 })) {
+                                return;
+                            }
 
                             if (data.inEditor) {
                                 dialog.find("[data-rel=list-files]").empty();

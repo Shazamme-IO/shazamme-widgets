@@ -1,5 +1,5 @@
 /* shazamme-widgets — shazamme-widgets v0.1.0
- * Build 95696810f818. Registers window.ShazammeWidget["<name>"].
+ * Build 87a4e8f3d1c0. Registers window.ShazammeWidget["<name>"].
  */
 "use strict";
 var __shazWidgetExport = (() => {
@@ -30,23 +30,73 @@ var __shazWidgetExport = (() => {
     sitePath: () => sitePath
   });
 
+  // core/cv-upload.ts
+  var CV_EXTENSIONS = ["pdf", "doc", "docx"];
+  var CV_MAX_MB = 10;
+  var MIME_BY_EXTENSION = {
+    pdf: ["application/pdf", "application/x-pdf", "application/acrobat", "applications/vnd.pdf", "text/pdf", "text/x-pdf"],
+    doc: ["application/msword", "application/doc", "application/ms-doc", "application/vnd.ms-word", "application/x-msword"],
+    docx: ["application/vnd.openxmlformats-officedocument.wordprocessingml.document"]
+  };
+  var UNKNOWN_MIME = ["", "application/octet-stream", "binary/octet-stream", "application/x-unknown"];
+  var LABELS = { pdf: "PDF", doc: "Word document", docx: "Word document" };
+  var fileExtension = (name) => {
+    var _a, _b, _c;
+    return (_c = (_b = (_a = /\.([a-z0-9]+)$/i.exec(String(name != null ? name : "").trim())) == null ? void 0 : _a[1]) == null ? void 0 : _b.toLowerCase()) != null ? _c : "";
+  };
+  function cvExtensions(siteList) {
+    const asked = (Array.isArray(siteList) ? siteList : String(siteList != null ? siteList : "").split(/[,;\s]+/)).map((s2) => String(s2).trim().toLowerCase().replace(/^\./, "")).filter((s2) => CV_EXTENSIONS.includes(s2));
+    const list = [...new Set(asked)];
+    return list.length ? list : [...CV_EXTENSIONS];
+  }
+  function cvMaxMb(siteMb) {
+    const n = Number(siteMb);
+    return Number.isFinite(n) && n > 0 ? Math.min(n, CV_MAX_MB) : CV_MAX_MB;
+  }
+  var cvRule = (siteList, siteMb) => ({ extensions: cvExtensions(siteList), maxMb: cvMaxMb(siteMb) });
+  function cvAccept(rule = cvRule()) {
+    const mimes = rule.extensions.map((e) => {
+      var _a;
+      return (_a = MIME_BY_EXTENSION[e]) == null ? void 0 : _a[0];
+    }).filter((m) => Boolean(m));
+    return [...rule.extensions.map((e) => `.${e}`), ...new Set(mimes)].join(",");
+  }
+  var mimeFits = (ext, mime) => {
+    var _a;
+    return UNKNOWN_MIME.includes(mime) || ((_a = MIME_BY_EXTENSION[ext]) != null ? _a : []).includes(mime);
+  };
+  function cvFileProblem(file, rule = cvRule()) {
+    var _a;
+    if (!file) return "type";
+    const ext = fileExtension(file.name);
+    const mime = String((_a = file.type) != null ? _a : "").trim().toLowerCase().split(";")[0];
+    if (!ext || !rule.extensions.includes(ext) || !mimeFits(ext, mime)) return "type";
+    if (Number(file.size) > rule.maxMb * 1024 * 1024) return "size";
+    return null;
+  }
+  function cvTypesText(rule = cvRule()) {
+    var _a;
+    const labels = [...new Set(rule.extensions.map((e) => {
+      var _a2;
+      return (_a2 = LABELS[e]) != null ? _a2 : e.toUpperCase();
+    }))];
+    return labels.length > 1 ? `${labels.slice(0, -1).join(", ")} or ${labels[labels.length - 1]}` : (_a = labels[0]) != null ? _a : "";
+  }
+  var NOUN = { cv: "CV", cover: "cover letter", document: "document" };
+  function cvMessage(kind = "cv", rule = cvRule()) {
+    var _a;
+    const types = cvTypesText(rule);
+    const article = /^[aeiou]/i.test(types) ? "an" : "a";
+    return `Please upload your ${(_a = NOUN[kind]) != null ? _a : NOUN.cv} as ${article} ${types} (max ${rule.maxMb} MB)`;
+  }
+
   // widgets/job-apply-2026/cv.ts
   var MAX_READ_BYTES = 3 * 1024 * 1024;
   var PARSE_TIMEOUT_MS = 35e3;
-  var BLOCKED_MIME = ["video/", "audio/"];
   var IMAGE_TYPES = ["png", "jpg", "jpeg", "webp"];
-  var extensionOf = (name) => {
-    var _a, _b, _c;
-    return (_c = (_b = (_a = /\.([a-z0-9]+)$/i.exec(name.trim())) == null ? void 0 : _a[1]) == null ? void 0 : _b.toLowerCase()) != null ? _c : "";
-  };
+  var extensionOf = (name) => fileExtension(name);
   function checkFile(file, allowed, maxMb) {
-    var _a;
-    const ext = extensionOf(file.name);
-    const mime = ((_a = file.type) != null ? _a : "").toLowerCase();
-    if (!ext || !allowed.includes(ext) || BLOCKED_MIME.some((p) => mime.startsWith(p))) return "type";
-    if (mime.startsWith("image/") && !IMAGE_TYPES.includes(ext)) return "type";
-    if (file.size > maxMb * 1024 * 1024) return "size";
-    return null;
+    return cvFileProblem(file, cvRule(allowed, maxMb));
   }
   var safeFileName = (name) => name.replace(/[^a-z0-9-_.]/gi, "-").replace(/-{2,}/g, "-").slice(-120);
   function readFile(file) {
@@ -356,7 +406,7 @@ var __shazWidgetExport = (() => {
     plus: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z"/></svg>',
     check: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M9 16.2l-3.5-3.5L4 14.2l5 5 11-11-1.5-1.5z"/></svg>'
   };
-  var LABELS = {
+  var LABELS2 = {
     firstName: "First name",
     lastName: "Last name",
     email: "Email",
@@ -382,7 +432,7 @@ var __shazWidgetExport = (() => {
     var _a, _b;
     const id = `shm-ja26-${name}`;
     return `<div class="shm-ja26-field${wide ? " is-wide" : ""}" data-field-wrap="${name}">
-    <label for="${id}">${LABELS[name]}${required ? '<span class="shm-ja26-req" aria-hidden="true">*</span>' : ""}</label>
+    <label for="${id}">${LABELS2[name]}${required ? '<span class="shm-ja26-req" aria-hidden="true">*</span>' : ""}</label>
     <input id="${id}" name="${name}" data-field="${name}" type="${(_a = TYPES[name]) != null ? _a : "text"}" autocomplete="${(_b = AUTOCOMPLETE[name]) != null ? _b : "on"}"${required ? ' required aria-required="true"' : ""} aria-describedby="${id}-error" value="${esc(value)}" maxlength="254" />
     <p class="shm-ja26-error" id="${id}-error" hidden></p>
   </div>`;
@@ -468,7 +518,7 @@ var __shazWidgetExport = (() => {
   }
   function formHtml(s2, state, jobTitle, jobLineHtml) {
     const f = state.fields;
-    const types = s2.allowedResumeTypes.map((t) => `.${t}`).join(",");
+    const types = cvAccept(cvRule(s2.allowedResumeTypes, s2.maxUploadSize));
     const quick = `<section class="shm-ja26-section shm-ja26-quick" data-section="quick">
     <div class="shm-ja26-drop" data-rel="drop" tabindex="0" role="button" aria-describedby="shm-ja26-drop-hint">
       <span class="shm-ja26-drop-icon">${ICON.upload}</span>
@@ -565,11 +615,7 @@ var __shazWidgetExport = (() => {
     if (/^[a-z]+:/i.test(p) || p.startsWith("//") || /[<>"'\s\\]/.test(p)) return d;
     return p.startsWith("/") ? p : `/${p}`;
   }
-  var DEFAULT_TYPES = ["pdf", "doc", "docx", "rtf", "txt", "odt"];
-  function extensionList(v) {
-    const list = v.split(/[,;\s]+/).map((s2) => s2.trim().toLowerCase().replace(/^\./, "")).filter((s2) => /^[a-z0-9]{2,5}$/.test(s2));
-    return list.length ? [...new Set(list)] : DEFAULT_TYPES;
-  }
+  var extensionList = (v) => cvExtensions(v);
   var httpsUrl = (v) => /^https:\/\/[^\s<>"'\\]+$/i.test(v) ? v.replace(/\/+$/, "") : "";
   function readSettings(c) {
     const privacy = str(c, "privacyPolicyLink");
@@ -594,7 +640,7 @@ var __shazWidgetExport = (() => {
       requireResume: bool(c, "requireResume", true),
       showCoverLetter: bool(c, "showCoverLetter", true),
       allowedResumeTypes: extensionList(str(c, "allowedResumeTypes")),
-      maxUploadSize: num(c, "maxUploadSize", 10, 1, 25),
+      maxUploadSize: cvMaxMb(num(c, "maxUploadSize", CV_MAX_MB, 1, CV_MAX_MB)),
       showScreeningQuestions: bool(c, "showScreeningQuestions", true),
       profileToSummary: bool(c, "profileToSummary", true),
       privacyPolicyLink: httpsUrl(privacy) || localPath(privacy, ""),
@@ -613,7 +659,7 @@ var __shazWidgetExport = (() => {
       heading: str(c, "heading", "Apply for {job}"),
       intro: str(c, "intro", "Add your CV and we will fill in the form for you. You can check and change everything before you apply."),
       dropTitle: str(c, "dropTitle", "Drop your CV here or choose a file"),
-      dropHint: str(c, "dropHint", "PDF, Word or text, up to {size}MB"),
+      dropHint: str(c, "dropHint", "PDF or Word, up to {size} MB"),
       applyButtonText: str(c, "applyButtonText", "Submit application"),
       greeting: str(c, "greeting", "Welcome back")
     };
@@ -772,6 +818,7 @@ var __shazWidgetExport = (() => {
   var WIDGET_NAME = "job-apply-2026";
   var SCREENING_PLUGIN = "https://sdk.shazamme.io/js/plugin/screening-question/1.0.10/plugin.min.js";
   var PHONE_PLUGIN = "https://sdk.shazamme.io/js/plugin/libphonenumber/1.10.54/plugin.min.js";
+  var SEEK_RESUME = "SEEK-resume";
   var LOCAL_SAVE_DELAY_MS = 600;
   var FLASH_MS = 2400;
   function fillRow(element) {
@@ -985,9 +1032,8 @@ var __shazWidgetExport = (() => {
     // ---- CV and cover letter -----------------------------------------------------------------------
     async takeCv(file) {
       if (!file) return;
-      const problem = checkFile(file, this.s.allowedResumeTypes, this.s.maxUploadSize);
-      if (problem) {
-        this.status("error", file.name, problem === "size" ? `${file.name} is over ${this.s.maxUploadSize}MB. Please choose a smaller file.` : `${file.name} can't be used. Please choose a ${this.s.allowedResumeTypes.map((t) => t.toUpperCase()).join(", ")} file.`);
+      if (checkFile(file, this.s.allowedResumeTypes, this.s.maxUploadSize)) {
+        this.status("error", file.name, `${file.name} can't be used. ${this.uploadMessage("cv")}.`);
         return;
       }
       const token = ++this.parseToken;
@@ -1021,6 +1067,22 @@ var __shazWidgetExport = (() => {
         if (token === this.parseToken) this.root.classList.remove("is-reading");
       }
     }
+    uploadMessage(kind) {
+      return cvMessage(kind, cvRule(this.s.allowedResumeTypes, this.s.maxUploadSize));
+    }
+    /** Checked again on submit: the CV saved on the candidate's profile may predate the rule. SEEK's CV and a
+     *  profile CV with no file extension are left to the server, as before. */
+    uploadProblem() {
+      var _a, _b;
+      const fits = (name, size) => !checkFile({ name, size }, this.s.allowedResumeTypes, this.s.maxUploadSize);
+      if (this.cv && this.cv.name !== SEEK_RESUME && !fits(this.cv.name, this.cv.size)) return `${this.cv.name} can't be used. ${this.uploadMessage("cv")}.`;
+      const saved = (_b = (_a = this.savedCv) == null ? void 0 : _a.name) != null ? _b : "";
+      if (!this.cv && this.useSaved && fileExtension(saved) && !fits(saved, 0)) {
+        return `The resume saved on your profile (${saved}) can't be sent. ${this.uploadMessage("cv")}.`;
+      }
+      if (this.cover && !fits(this.cover.name, this.cover.size)) return `${this.cover.name} can't be used. ${this.uploadMessage("cover")}.`;
+      return "";
+    }
     applyParsed(fields, name) {
       const { state, filled } = mergeParsed(this.state, fields);
       this.state = state;
@@ -1035,9 +1097,9 @@ var __shazWidgetExport = (() => {
     async takeCover(file) {
       if (!file) return;
       const label = this.q("[data-rel=cover-name]");
-      const problem = checkFile(file, this.s.allowedResumeTypes, this.s.maxUploadSize);
-      if (problem) {
-        if (label) label.textContent = problem === "size" ? `That file is over ${this.s.maxUploadSize}MB.` : "That file type can't be used.";
+      if (checkFile(file, this.s.allowedResumeTypes, this.s.maxUploadSize)) {
+        this.cover = null;
+        if (label) label.textContent = `${this.uploadMessage("cover")}.`;
         return;
       }
       this.cover = await readFile(file).catch(() => null);
@@ -1335,7 +1397,7 @@ var __shazWidgetExport = (() => {
         take("email", "eMail", "email");
         take("phone", "phone", "mobile");
         if (typeof r.resume === "string" && r.resume && !this.cv) {
-          this.cv = { name: "SEEK-resume", base64: r.resume, size: Math.round(r.resume.length * 0.75) };
+          this.cv = { name: SEEK_RESUME, base64: r.resume, size: Math.round(r.resume.length * 0.75) };
           this.renderResume();
           this.status("filled", "SEEK", "We added your SEEK profile and resume. Please check your details.");
         }
@@ -1399,8 +1461,9 @@ var __shazWidgetExport = (() => {
       else if (this.s.showPhone && f.phone.trim() && !this.formatPhone()) errors.push(["phone", "Please check your phone number, including the country code if you are outside Australia."]);
       for (const n of FIELD_NAMES) this.fieldError(n, "");
       for (const [n, m] of errors) this.fieldError(n, m);
-      const needsResume = this.s.requireResume && !this.cv && !(this.useSaved && this.savedCv);
-      this.resumeError(needsResume ? "Please add your resume." : "");
+      const badUpload = this.uploadProblem();
+      const needsResume = Boolean(badUpload) || this.s.requireResume && !this.cv && !(this.useSaved && this.savedCv);
+      this.resumeError(badUpload || (needsResume ? "Please add your resume." : ""));
       const approve = this.q("[data-rel=approve]");
       const notApproved = Boolean(approve && !approve.checked);
       const screeningOk = !this.screening || this.screening.knockout() && this.screening.validate();

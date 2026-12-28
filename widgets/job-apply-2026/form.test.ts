@@ -60,7 +60,8 @@ describe('settings', () => {
     const s = readSettings(undefined);
     expect(s.thankYouPage).toBe('/thank-you');
     expect(s.readCv).toBe(true);
-    expect(s.allowedResumeTypes).toEqual(['pdf', 'doc', 'docx', 'rtf', 'txt', 'odt']);
+    expect(s.allowedResumeTypes).toEqual(['pdf', 'doc', 'docx']);
+    expect(s.maxUploadSize).toBe(10);
     expect(s.trackIncomplete).toBe(true);
   });
   it('coerces Duda strings and refuses unsafe values', () => {
@@ -73,6 +74,9 @@ describe('settings', () => {
     expect(s.defaultPhoneCountry).toBe('NZ');
     expect(localPath('thanks', '/x')).toBe('/thanks');
     expect(extensionList('.PDF, docx;bad!!')).toEqual(['pdf', 'docx']);
+    expect(readSettings({ allowedResumeTypes: 'pdf,doc,docx,rtf,txt,odt' }).allowedResumeTypes).toEqual(['pdf', 'doc', 'docx']);
+    expect(readSettings({ allowedResumeTypes: 'odt' }).allowedResumeTypes).toEqual(['pdf', 'doc', 'docx']);
+    expect(readSettings({ maxUploadSize: '5' }).maxUploadSize).toBe(5);
   });
   it('lists every key once', () => {
     expect(new Set(CONTENT_KEYS).size).toBe(CONTENT_KEYS.length);
@@ -85,6 +89,8 @@ describe('files', () => {
     expect(checkFile({ name: 'cv.exe', size: 10 }, ['pdf'], 10)).toBe('type');
     expect(checkFile({ name: 'cv.pdf', size: 11 * 1024 * 1024 }, ['pdf'], 10)).toBe('size');
     expect(checkFile({ name: 'cv.pdf', size: 1, type: 'video/mp4' }, ['pdf'], 10)).toBe('type');
+    expect(checkFile({ name: 'Blank-Doc.odt', size: 1 }, ['pdf', 'doc', 'docx', 'odt'], 10)).toBe('type');
+    expect(checkFile({ name: 'cv.pdf', size: 11 * 1024 * 1024 }, ['pdf'], 25)).toBe('size');
     expect(safeFileName('My CV (final)!.docx')).toBe('My-CV-final-.docx');
   });
 });

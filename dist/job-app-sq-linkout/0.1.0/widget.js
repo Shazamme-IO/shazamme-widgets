@@ -1,5 +1,5 @@
 /* shazamme-widgets — shazamme-widgets v0.1.0
- * Build f489c08b0f63. Registers window.ShazammeWidget["<name>"].
+ * Build e30146d298b8. Registers window.ShazammeWidget["<name>"].
  */
 
 var __shazWidgetExport = (() => {
@@ -64,6 +64,68 @@ var __shazWidgetExport = (() => {
     installScriptLoader();
   }
 
+  // core/cv-upload.ts
+  var CV_EXTENSIONS = ["pdf", "doc", "docx"];
+  var CV_MAX_MB = 10;
+  var MIME_BY_EXTENSION = {
+    pdf: ["application/pdf", "application/x-pdf", "application/acrobat", "applications/vnd.pdf", "text/pdf", "text/x-pdf"],
+    doc: ["application/msword", "application/doc", "application/ms-doc", "application/vnd.ms-word", "application/x-msword"],
+    docx: ["application/vnd.openxmlformats-officedocument.wordprocessingml.document"]
+  };
+  var UNKNOWN_MIME = ["", "application/octet-stream", "binary/octet-stream", "application/x-unknown"];
+  var LABELS = { pdf: "PDF", doc: "Word document", docx: "Word document" };
+  var fileExtension = (name) => {
+    var _a, _b, _c;
+    return (_c = (_b = (_a = /\.([a-z0-9]+)$/i.exec(String(name != null ? name : "").trim())) == null ? void 0 : _a[1]) == null ? void 0 : _b.toLowerCase()) != null ? _c : "";
+  };
+  function cvExtensions(siteList) {
+    const asked = (Array.isArray(siteList) ? siteList : String(siteList != null ? siteList : "").split(/[,;\s]+/)).map((s) => String(s).trim().toLowerCase().replace(/^\./, "")).filter((s) => CV_EXTENSIONS.includes(s));
+    const list = [...new Set(asked)];
+    return list.length ? list : [...CV_EXTENSIONS];
+  }
+  function cvMaxMb(siteMb) {
+    const n = Number(siteMb);
+    return Number.isFinite(n) && n > 0 ? Math.min(n, CV_MAX_MB) : CV_MAX_MB;
+  }
+  var cvRule = (siteList, siteMb) => ({ extensions: cvExtensions(siteList), maxMb: cvMaxMb(siteMb) });
+  function cvAccept(rule = cvRule()) {
+    const mimes = rule.extensions.map((e) => {
+      var _a;
+      return (_a = MIME_BY_EXTENSION[e]) == null ? void 0 : _a[0];
+    }).filter((m) => Boolean(m));
+    return [...rule.extensions.map((e) => `.${e}`), ...new Set(mimes)].join(",");
+  }
+  var mimeFits = (ext, mime) => {
+    var _a;
+    return UNKNOWN_MIME.includes(mime) || ((_a = MIME_BY_EXTENSION[ext]) != null ? _a : []).includes(mime);
+  };
+  function cvFileProblem(file, rule = cvRule()) {
+    var _a;
+    if (!file) return "type";
+    const ext = fileExtension(file.name);
+    const mime = String((_a = file.type) != null ? _a : "").trim().toLowerCase().split(";")[0];
+    if (!ext || !rule.extensions.includes(ext) || !mimeFits(ext, mime)) return "type";
+    if (Number(file.size) > rule.maxMb * 1024 * 1024) return "size";
+    return null;
+  }
+  function cvTypesText(rule = cvRule()) {
+    var _a;
+    const labels = [...new Set(rule.extensions.map((e) => {
+      var _a2;
+      return (_a2 = LABELS[e]) != null ? _a2 : e.toUpperCase();
+    }))];
+    return labels.length > 1 ? `${labels.slice(0, -1).join(", ")} or ${labels[labels.length - 1]}` : (_a = labels[0]) != null ? _a : "";
+  }
+  var NOUN = { cv: "CV", cover: "cover letter", document: "document" };
+  function cvMessage(kind = "cv", rule = cvRule()) {
+    var _a;
+    const types = cvTypesText(rule);
+    const article = /^[aeiou]/i.test(types) ? "an" : "a";
+    return `Please upload your ${(_a = NOUN[kind]) != null ? _a : NOUN.cv} as ${article} ${types} (max ${rule.maxMb} MB)`;
+  }
+  var CV_QUESTION = /(^|[^a-zÀ-ɏ])(cv|c\.v|resumes?|résumés?|curriculum vitae|cover letter)(?=[^a-zÀ-ɏ]|$)/i;
+  var isCvQuestion = (text) => CV_QUESTION.test(String(text != null ? text : "").replace(/<[^>]*>/g, " "));
+
   // dist/.gen/job-app-sq-linkout.index.js
   function legacyController(ctx) {
     ensureScriptLoader();
@@ -91,7 +153,19 @@ var __shazWidgetExport = (() => {
     const Message = {
       submit: "application-screening-form-submit"
     };
-    const maxUploadSize = (parseInt(data.config.maxUploadSize) || 10) * 1024 * 1024;
+    const cvRule2 = cvRule("", data.config.maxUploadSize);
+    const maxUploadSize = cvRule2.maxMb * 1024 * 1024;
+    function cvRejected(input, kind) {
+      var _a;
+      const file = (_a = input == null ? void 0 : input.files) == null ? void 0 : _a[0];
+      const problem = file ? cvFileProblem(file, cvRule2) : null;
+      if (!problem) {
+        return false;
+      }
+      alert(problem === "size" && data.config.resumeSizeWarning || `${cvMessage(kind, cvRule2)}.`);
+      $(input).val("");
+      return true;
+    }
     if (screeningEnabled()) {
       showScreeningQuestions();
     }
@@ -211,13 +285,16 @@ var __shazWidgetExport = (() => {
         reader.readAsBinaryString(file);
       }
     }
+    $(element).find("input#resume, input#cover").attr("accept", cvAccept(cvRule2));
+    $(element).off("change.shmCv").on("change.shmCv", "[data-rel=screening-fields] input[type=file][data-cv]", function() {
+      cvRejected(this, "cv");
+    });
     $(element).find("input#resume").on("change", function() {
       var _a;
       let file = this;
       let size = (_a = file.files[0]) == null ? void 0 : _a.size;
-      if (size > maxUploadSize) {
-        alert(data.config.resumeSizeWarning || `Error! File too large, Should not exceed ${data.config.maxUploadSize || ""}mb`);
-        $(file).val("");
+      if (cvRejected(file, "cv")) {
+        uploadedFiles = Object.fromEntries(Object.entries(uploadedFiles).filter(([k]) => k !== "resumeFile" && k !== "resumeName"));
         return;
       }
       let opt = $("input[type=radio][name=uploadTypeResume][value=uploadResume]");
@@ -231,9 +308,8 @@ var __shazWidgetExport = (() => {
       if (file.files.length == 0) {
         return;
       }
-      if (size > maxUploadSize) {
-        alert(data.config.resumeSizeWarning || `Error! File too large, Should not exceed ${data.config.maxUploadSize || ""}mb`);
-        $(file).val("");
+      if (cvRejected(file, "cv")) {
+        uploadedFiles = Object.fromEntries(Object.entries(uploadedFiles).filter(([k]) => k !== "resumeFile" && k !== "resumeName"));
         return;
       }
       let opt = $("input[type=radio][name=uploadTypeResume][value=uploadResume]");
@@ -245,9 +321,8 @@ var __shazWidgetExport = (() => {
       var _a;
       let file = this;
       let size = (_a = file.files[0]) == null ? void 0 : _a.size;
-      if (size > maxUploadSize) {
-        alert(data.config.resumeSizeWarning || `Error! File too large, Should not exceed ${data.config.maxUploadSize || ""}mb`);
-        $(file).val("");
+      if (cvRejected(file, "cover")) {
+        uploadedFiles = Object.fromEntries(Object.entries(uploadedFiles).filter(([k]) => k !== "coverLetterFile" && k !== "coverLetterFileName"));
         return;
       }
       let opt = $("input[type=radio][name=uploadTypeCover][value=uploadCover]");
@@ -261,9 +336,8 @@ var __shazWidgetExport = (() => {
       if (file.files.length == 0) {
         return;
       }
-      if (size > maxUploadSize) {
-        alert(data.config.resumeSizeWarning || `Error! File too large, Should not exceed ${data.config.maxUploadSize || ""}mb`);
-        $(file).val("");
+      if (cvRejected(file, "cover")) {
+        uploadedFiles = Object.fromEntries(Object.entries(uploadedFiles).filter(([k]) => k !== "coverLetterFile" && k !== "coverLetterFileName"));
         return;
       }
       let opt = $("input[type=radio][name=uploadTypeCover][value=uploadCover]");
@@ -326,6 +400,11 @@ var __shazWidgetExport = (() => {
           alert(notif);
           throw new Error(notif);
           return null;
+        }
+        if (cvRejected(element2, file == "resume" ? "cv" : "cover")) {
+          buttonAction("stop");
+          $(element2).find(".fcLoader").removeClass("fcLoadingSeek");
+          throw new Error("file type not allowed");
         }
         return element2.files[0];
       }
@@ -983,7 +1062,7 @@ var __shazWidgetExport = (() => {
                             ${q.question}
                             ${q.isMandatory ? "*" : ""}
                         </p>
-                            <input tabindex="30" type="file" autocomplete="nope" data-qtype="file" data-qid="${q.screeningQuestionID}" ${q.isMandatory ? "required" : ""} />
+                            <input tabindex="30" type="file" autocomplete="nope" data-qtype="file" data-qid="${q.screeningQuestionID}" ${q.isMandatory ? "required" : ""} ${isCvQuestion(q.question) ? `data-cv="1" accept="${cvAccept(cvRule2)}"` : ""} />
                         </label>
                         ${((_m = q.helpText) == null ? void 0 : _m.length) > 0 && `
                         <div class="sq-help-text" ${q.isHelpTextCollapse ? "collapsible" : ""}>
@@ -1144,6 +1223,9 @@ var __shazWidgetExport = (() => {
             }
             case "file": {
               let file = field.get(0).files.length > 0 && field.get(0).files[0];
+              if (file && field.is("[data-cv]") && cvFileProblem(file, cvRule2)) {
+                return Promise.resolve();
+              }
               if (file) {
                 return sender._readFile(file).then((val) => {
                   sender._answers[field.attr("data-qid")] = {
@@ -1223,7 +1305,7 @@ var __shazWidgetExport = (() => {
               break;
             }
             case "file": {
-              isOk = isOk && field.get(0).files.length > 0;
+              isOk = isOk && field.get(0).files.length > 0 && !(field.is("[data-cv]") && cvFileProblem(field.get(0).files[0], cvRule2));
               break;
             }
             case "check-list": {

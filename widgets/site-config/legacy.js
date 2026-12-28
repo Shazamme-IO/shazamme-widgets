@@ -94,6 +94,19 @@ const enableFileUploads = (w) => {
     const maxUploadSize = (parseInt(data.config.maxUploadSize) || 10) * 1024 * 1024;
     let defaultTypes = [];
     let files = [];
+    // Set when the caller asks for a CV (`allow: 'cv'`, screening-question plugin 1.0.12): the shared CV rule,
+    // core/cv-upload.ts, applies. Every other use of this dialog is unchanged.
+    let cvOnly = false;
+    const cvRule = shmCv.cvRule('', data.config.maxUploadSize);
+    const cvRefused = (f) => {
+        if (!cvOnly || !shmCv.cvFileProblem(f, cvRule)) {
+            return false;
+        }
+
+        alert(`${shmCv.cvMessage('cv', cvRule)}.`);
+
+        return true;
+    };
 
     ux.el.find("[data-rel=dialog][data-dialog=file]").parents('section').removeClass('hidden');
 
@@ -102,6 +115,21 @@ const enableFileUploads = (w) => {
         let d = (t?.find( i => i.siteCandidateFileTypeID === o?.defaultType ) || t[0])?.siteCandidateFileTypeID;
 
         files = [];
+        cvOnly = o?.allow === 'cv';
+
+        const input = ux.el.find('[data-rel=dialog][data-dialog=file] input[type=file]');
+
+        if (input.attr('data-shm-accept') === undefined) {
+            input.attr('data-shm-accept', input.attr('accept') || '');
+        }
+
+        if (cvOnly) {
+            input.attr('accept', shmCv.cvAccept(cvRule));
+        } else if (input.attr('data-shm-accept')) {
+            input.attr('accept', input.attr('data-shm-accept'));
+        } else {
+            input.removeAttr('accept');
+        }
 
         showTypes(t);
 
@@ -121,6 +149,16 @@ const enableFileUploads = (w) => {
     ux.el.find("[data-rel=dialog][data-dialog=file] input[type=file]")
         .on('change', function() {
             let f = this.files[0];
+
+            if (!f) {
+                return;
+            }
+
+            if (cvRefused(f)) {
+                $(this).val('');
+
+                return;
+            }
 
             if (f.size > maxUploadSize) {
                 alert( data.config.fileSizeWarning || `Error! File too large, Should not exceed ${data.config.maxUploadSize || ''}mb`);
@@ -161,6 +199,10 @@ const enableFileUploads = (w) => {
 
             [...(ev.originalEvent.dataTransfer.items || ev.originalEvent.dataTransfer.files)].forEach( i => {
                 let f = i.getAsFile() || i;
+
+                if (!f || cvRefused(f)) {
+                    return;
+                }
 
                 if (f.size > maxUploadSize) {
                     alert( `${data.config.fileSizeWarning || `Error! File too large, Should not exceed ${data.config.maxUploadSize || ''}mb`} (${f.name})`);

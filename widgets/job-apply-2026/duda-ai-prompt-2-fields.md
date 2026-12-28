@@ -20,8 +20,8 @@ Profile
 Files
 - Resume is required | key: requireResume | type: toggle | default: true | help: Candidates can't apply without a resume.
 - Show cover letter | key: showCoverLetter | type: toggle | default: true | help: An optional cover letter, typed in or uploaded.
-- Allowed file types | key: allowedResumeTypes | type: text | default: pdf,doc,docx,rtf,txt,odt | help: Comma separated. Leave empty for the default list.
-- Largest file (MB) | key: maxUploadSize | type: number | default: 10 | help: Between 1 and 25.
+- Allowed file types | key: allowedResumeTypes | type: text | default: pdf,doc,docx | help: Leave empty for PDF and Word. You can only narrow this list (for example pdf), not add other types.
+- Largest file (MB) | key: maxUploadSize | type: number | default: 10 | help: Between 1 and 10.
 
 Questions
 - Show screening questions | key: showScreeningQuestions | type: toggle | default: true | help: Shows the job's screening questions when the job has any.
