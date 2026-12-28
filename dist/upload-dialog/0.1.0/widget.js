@@ -1,5 +1,5 @@
 /* shazamme-widgets — shazamme-widgets v0.1.0
- * Build 29944708bc23. Registers window.ShazammeWidget["<name>"].
+ * Build a32981d48809. Registers window.ShazammeWidget["<name>"].
  */
 
 var __shazWidgetExport = (() => {
@@ -168,6 +168,7 @@ var __shazWidgetExport = (() => {
       let defaultTypes = [];
       let shownTypes = [];
       let cvOnly = false;
+      let cvCover = false;
       let files = [];
       let site = null;
       const typeId = (i) => (i == null ? void 0 : i.candidateFileTypeID) || (i == null ? void 0 : i.siteCandidateFileTypeID);
@@ -177,7 +178,7 @@ var __shazWidgetExport = (() => {
       const cvKind = () => {
         const t = selectedType();
         const isCover = t === data.config.coverLetterFileType || Boolean(shownTypes.find((i) => typeId(i) === t && i.isCover));
-        return isCover && !cvOnly ? "cover" : "cv";
+        return cvCover || isCover && !cvOnly ? "cover" : "cv";
       };
       const warnFile = (title, message) => {
         var _a;
@@ -210,7 +211,9 @@ var __shazWidgetExport = (() => {
         let d = (_a = (t == null ? void 0 : t.find((i) => i.siteCandidateFileTypeID === (o == null ? void 0 : o.defaultType))) || t[0]) == null ? void 0 : _a.siteCandidateFileTypeID;
         files = [];
         shownTypes = t || [];
-        cvOnly = (o == null ? void 0 : o.allow) === "cv";
+        cvOnly = false;
+        cvOnly = (o == null ? void 0 : o.allow) === "cv" || !(o == null ? void 0 : o.types) && isCvType(o == null ? void 0 : o.defaultType);
+        cvCover = cvOnly && (o == null ? void 0 : o.allow) !== "cv" && (o == null ? void 0 : o.defaultType) === data.config.coverLetterFileType;
         showTypes(t);
         if (data.inEditor || (o == null ? void 0 : o.showFiles)) {
           shazamme.user().then((u) => showFiles(u == null ? void 0 : u.candidate)).then();

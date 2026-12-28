@@ -67,6 +67,7 @@ let main = (w) => {
     let defaultTypes = [];
     let shownTypes = [];
     let cvOnly = false;
+    let cvCover = false;
     let files = [];
     let site = null;
 
@@ -80,7 +81,7 @@ let main = (w) => {
         const t = selectedType();
         const isCover = t === data.config.coverLetterFileType || Boolean(shownTypes.find( i => typeId(i) === t && i.isCover ));
 
-        return isCover && !cvOnly ? 'cover' : 'cv';
+        return cvCover || (isCover && !cvOnly) ? 'cover' : 'cv';
     };
     const warnFile = (title, message) => site?.alertDialog({ title, message })?.appendTo(ux.el) || alert($(`<div>${message}</div>`).text());
     const setAccept = () => {
@@ -117,7 +118,11 @@ let main = (w) => {
 
         files = [];
         shownTypes = t || [];
-        cvOnly = o?.allow === 'cv';
+        // A form's Resume or Cover Letter field opens the dialog on that type with no type list of its own
+        // (NGO Recruitment's application form); the rule then holds whatever the candidate picks in the type list.
+        cvOnly = false;
+        cvOnly = o?.allow === 'cv' || (!o?.types && isCvType(o?.defaultType));
+        cvCover = cvOnly && o?.allow !== 'cv' && o?.defaultType === data.config.coverLetterFileType;
 
         showTypes(t);
 

@@ -229,6 +229,23 @@ describe('upload-dialog (Candidate Profile documents and screening File question
     expect(d.listed()).toBe(0);
   });
 
+  it("a form's Resume field (CV default type, no type list) keeps the rule when the candidate switches type", async () => {
+    const d = await mount({ resumeFileType: 'T-CV' });
+    d.show({ defaultType: 'T-CV', showFiles: true });
+    win.jQuery('[data-rel=candidate-file-type]').val('T-CERT').trigger('change');
+    expect(d.input.getAttribute('accept')).toBe(ACCEPT);
+    d.pick('my-cv.mp4', 'video/mp4');
+    expect(d.listed()).toBe(0);
+    expect(d.alert).toHaveBeenCalledWith(MESSAGE);
+  });
+
+  it("a form's Cover Letter field words the refusal as a cover letter", async () => {
+    const d = await mount({ resumeFileType: 'T-CV', coverLetterFileType: 'T-COVER' });
+    d.show({ defaultType: 'T-COVER', showFiles: true });
+    d.pick('cover.odt');
+    expect(d.alert).toHaveBeenCalledWith('Please upload your cover letter as a PDF or Word document (max 10 MB).');
+  });
+
   it('checks the files again on save when the type was switched to a CV type', async () => {
     const d = await mount();
     d.show({ types: TYPES, defaultType: 'T-CERT' });
