@@ -1,5 +1,5 @@
 /* shazamme-widgets — shazamme-widgets v0.1.0
- * Build e8497df51f51. Registers window.ShazammeWidget["<name>"].
+ * Build bbb3027c3ebc. Registers window.ShazammeWidget["<name>"].
  */
 
 var __shazWidgetExport = (() => {
@@ -1732,15 +1732,16 @@ var __shazWidgetExport = (() => {
             showFilters();
             shazamme.pub("job-results-filter-change", activeFilter);
           };
-          let lookup = resolveTypedGeo(field);
-          refresh();
-          lookup.then((changed) => changed && refresh());
+          resolveTypedGeo(field).then(refresh);
         }, 300);
       });
       let resolveTypedGeo = (field) => new Promise((resolve) => {
+        var _a;
         let range = field.parents(".section-keyword-search").find("[data-filter=geoRange]");
         let text = (field.val() || "").trim();
-        if (text.length === 0 || text === field.attr("_last") || text === field.attr("_typedLocation")) {
+        let pickApplied = text === field.attr("_last") && activeFilter[field.attr("data-gapi")];
+        let typedApplied = text === field.attr("_typedLocation") && ((_a = activeFilter.location) == null ? void 0 : _a[0]) === text.toLowerCase();
+        if (text.length === 0 || pickApplied || typedApplied) {
           resolve(false);
           return;
         }
@@ -1777,8 +1778,8 @@ var __shazWidgetExport = (() => {
               return;
             }
             places.getDetails({ placeId: p.place_id, fields: ["geometry"] }, (d, detailStatus) => {
-              var _a, _b;
-              if (!((_a = d == null ? void 0 : d.geometry) == null ? void 0 : _a.location)) logPlacesStatus(detailStatus);
+              var _a2, _b;
+              if (!((_a2 = d == null ? void 0 : d.geometry) == null ? void 0 : _a2.location)) logPlacesStatus(detailStatus);
               finish((_b = d == null ? void 0 : d.geometry) == null ? void 0 : _b.location, p.description);
             });
           });

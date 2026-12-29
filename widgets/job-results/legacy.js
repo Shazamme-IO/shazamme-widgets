@@ -2068,11 +2068,9 @@ let enableProximitySearch = () => {
                 shazamme.pub('job-results-filter-change', activeFilter);
             };
 
-            // Refresh now, and again only if Google's answer changes the filter, so a slow
-            // lookup never holds the results.
-            let lookup = resolveTypedGeo(field);
-            refresh();
-            lookup.then( changed => changed && refresh() );
+            // One refresh, once the typed text is resolved: refreshing first flashed
+            // unfiltered results. GEO_RESOLVE_TIMEOUT_MS caps the wait if Google stalls.
+            resolveTypedGeo(field).then(refresh);
         }, 300);
     });
 
@@ -2081,7 +2079,10 @@ let enableProximitySearch = () => {
         let text = (field.val() || '').trim();
 
         // Already applied: a picked suggestion, or typed text already filtering as a keyword.
-        if (text.length === 0 || text === field.attr('_last') || text === field.attr('_typedLocation')) {
+        let pickApplied = text === field.attr('_last') && activeFilter[field.attr('data-gapi')];
+        let typedApplied = text === field.attr('_typedLocation') && activeFilter.location?.[0] === text.toLowerCase();
+
+        if (text.length === 0 || pickApplied || typedApplied) {
             resolve(false);
             return;
         }

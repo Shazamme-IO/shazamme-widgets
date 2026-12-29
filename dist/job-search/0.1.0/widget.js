@@ -1,5 +1,5 @@
 /* shazamme-widgets — shazamme-widgets v0.1.0
- * Build b3d6fe6792aa. Registers window.ShazammeWidget["<name>"].
+ * Build d716d110c12d. Registers window.ShazammeWidget["<name>"].
  */
 
 var __shazWidgetExport = (() => {
@@ -240,7 +240,7 @@ var __shazWidgetExport = (() => {
         pendingSearch = resolveTypedGeo().catch((e) => {
           console.warn("[job-search] geo lookup failed", e);
           return {};
-        }).then(submitSearch).finally(() => {
+        }).then(submitSearch).catch((e) => console.warn("[job-search] search failed", e)).finally(() => {
           pendingSearch = null;
           pendingText = null;
         });

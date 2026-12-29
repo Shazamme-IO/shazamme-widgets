@@ -246,6 +246,7 @@ const main = (w) => {
         pendingSearch = resolveTypedGeo()
             .catch( e => { console.warn('[job-search] geo lookup failed', e); return {}; } )
             .then(submitSearch)
+            .catch( e => console.warn('[job-search] search failed', e) )
             .finally( () => { pendingSearch = null; pendingText = null; } );
 
         return pendingSearch;

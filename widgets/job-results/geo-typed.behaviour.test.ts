@@ -111,13 +111,23 @@ describe('job-results geo filter with a typed address and no suggestion picked',
     expect(w.field().value).toBe('40475 Resolved');
   });
 
-  it('refreshes straight away, then again once the location resolves', async () => {
+  it('refreshes once on blur, with the resolved location already applied', async () => {
     const w = mount(resolvedAs);
+    const before = w.refreshes.length;
     await w.type('40475');
 
-    const afterBlur = w.refreshes.slice(-2);
-    expect(afterBlur[0]).not.toHaveProperty('geo');
-    expect(afterBlur[1]).toHaveProperty('geo');
+    expect(w.refreshes.slice(before)).toHaveLength(1);
+    expect(w.refreshes.at(-1)).toHaveProperty('geo');
+  });
+
+  it('resolves the text again when its filter was cleared elsewhere', async () => {
+    const w = mount(resolvedAs);
+    await w.type('40475');
+    delete w.filter().geo;
+    jQuery('#geo').trigger('blur');
+    await settle();
+
+    expect(w.filter()).toHaveProperty('geo');
   });
 
   it('filters on the typed text when Google has no match, so field and results agree', async () => {
