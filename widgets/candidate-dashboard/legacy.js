@@ -861,13 +861,15 @@ let main = (w) => {
             $(element).find(".editCand-inputBox input").val("");
 
             const fbUser = firebase.auth().currentUser;
-            const getToken = () => fbUser.getIdToken(true);
+            const provider = fbUser?.providerData?.[0]?.providerId;
+            // Reauthenticate BEFORE the erase, so the popup (Google / Facebook) never runs after the account is gone.
+            const reauth = () => provider === 'password'
+                ? fbUser.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(fbUser.email, secret))
+                : fbUser.reauthenticateWithPopup(provider === 'google.com' ? new firebase.auth.GoogleAuthProvider() : new firebase.auth.FacebookAuthProvider());
 
             (!fbUser
                 ? Promise.reject(new Error('Please sign in again to delete your account'))
-                : fbUser.providerData[0].providerId === 'password'
-                    ? fbUser.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(fbUser.email, secret)).then(getToken)
-                    : getToken())
+                : reauth().then( () => fbUser.getIdToken(true) ))
             .then( idToken => shazamme.submit({
                 "action": "Delete Candidate",
                 "candidateID": c.candidateID,
@@ -879,7 +881,8 @@ let main = (w) => {
                     return Promise.reject(r);
                 }
 
-                return fb.delete(secret).catch( err => console.warn('Firebase user already removed or not deletable', err) ).then( () => r );
+                // The backend erase removes the Firebase login too; this only matters on older backends.
+                return fbUser.delete().catch( err => console.warn('Firebase user already removed or not deletable', err) ).then( () => r );
             }).then( r => {
                 if (JSON.parse(r.status)) {
                     shazamme.endSession();
