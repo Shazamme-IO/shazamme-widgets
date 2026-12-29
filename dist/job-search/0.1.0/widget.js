@@ -1,5 +1,5 @@
 /* shazamme-widgets — shazamme-widgets v0.1.0
- * Build 5352707c21b1. Registers window.ShazammeWidget["<name>"].
+ * Build c5f302167948. Registers window.ShazammeWidget["<name>"].
  */
 
 var __shazWidgetExport = (() => {
@@ -228,7 +228,10 @@ var __shazWidgetExport = (() => {
           ]
         }
       };
-      let resolveTypedGeo = () => Promise.resolve({});
+      let resolveTypedGeo = () => {
+        let text = (ux.el.find("[data-gapi]").first().val() || "").trim();
+        return Promise.resolve(text.length > 0 && !activeFilter.location ? { location: [text] } : {});
+      };
       let pendingSearch = null;
       let pendingText = null;
       let search = () => {

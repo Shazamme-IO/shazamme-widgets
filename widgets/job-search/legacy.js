@@ -230,7 +230,12 @@ const main = (w) => {
     }
 
     // Replaced below when the geo field is on: it turns typed geo text into a geo filter.
-    let resolveTypedGeo = () => Promise.resolve({});
+    // Without a Google key the field still shows, so typed text is sent as a location.
+    let resolveTypedGeo = () => {
+        let text = (ux.el.find('[data-gapi]').first().val() || '').trim();
+
+        return Promise.resolve(text.length > 0 && !activeFilter.location ? { location: [text] } : {});
+    };
     // A second tap for the same text while its geo lookup runs joins the first; edited
     // text starts a new search.
     let pendingSearch = null;

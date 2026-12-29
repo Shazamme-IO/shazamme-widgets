@@ -370,3 +370,56 @@ describe('job-search with the geo field off', () => {
     expect(published).toEqual([{ keyword: ['nurse'] }]);
   });
 });
+
+describe('job-search with the geo field on but no Google key', () => {
+  async function mountNoKey() {
+    document.body.innerHTML = `
+      <div id="w" class="job-search-root">
+        <input data-gapi="geo" data-gapi-text="geoAddress" id="geoSearch">
+        <button class="searchBtn">Search</button>
+      </div>`;
+
+    const published: Record<string, unknown>[] = [];
+    const widget = {
+      log: () => widget,
+      sub: () => widget,
+      pub: (_m: string, p: Record<string, unknown>) => { published.push({ ...p }); },
+    };
+
+    Object.assign(globalThis, {
+      $,
+      google: undefined,
+      Fuse: function Fuse(this: { search: () => [] }) { this.search = () => []; },
+      shazamme: {
+        ready: () => Promise.resolve(),
+        site: () => Promise.resolve({ siteID: 'site1' }),
+        fetch: () => Promise.resolve(JOBS.map((j) => ({ data: { ...j.data } }))),
+        bag: () => ({}),
+        register: () => widget,
+      },
+    });
+
+    const data = { config: { googleApiKey: '', showGeoSearch: true }, siteId: 'site1' };
+    new Function('element', 'data', `var f; ${src}`)(document.getElementById('w'), data);
+    await settle();
+
+    return published;
+  }
+
+  it('sends the typed ZIP as a location keyword', async () => {
+    const published = await mountNoKey();
+    $('#geoSearch').val(' 2000 ');
+    ($('.searchBtn') as unknown as { trigger(e: string): unknown }).trigger('click');
+    await settle();
+
+    expect(published).toEqual([{ location: ['2000'] }]);
+  });
+
+  it('sends no location when the field is empty', async () => {
+    const published = await mountNoKey();
+    ($('.searchBtn') as unknown as { trigger(e: string): unknown }).trigger('click');
+    await settle();
+
+    expect(published).toEqual([{}]);
+  });
+});
