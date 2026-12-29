@@ -1,5 +1,5 @@
 /* shazamme-widgets — shazamme-widgets v0.1.0
- * Build c238fdbf8567. Registers window.ShazammeWidget["<name>"].
+ * Build 44997a1516e9. Registers window.ShazammeWidget["<name>"].
  */
 
 var __shazWidgetExport = (() => {
@@ -899,14 +899,20 @@ var __shazWidgetExport = (() => {
     const deleteAccount = (u2, w2) => {
       let loading = site == null ? void 0 : site.loadingDialog();
       ux.el.append(loading);
-      let submit = () => shazamme.site().then(
+      let submit = (user) => user.getIdToken(true).then((idToken) => shazamme.site().then(
         (s) => shazamme.submit({
           "action": "Delete Candidate",
           "siteID": s.siteID,
           "candidateID": u2.candidateID,
-          "uid": u2.firebaseUserID
+          "uid": u2.firebaseUserID,
+          "idToken": idToken
         })
-      ).then(() => {
+      )).then((r) => {
+        if (!JSON.parse(r.status)) {
+          return Promise.reject(r);
+        }
+        return user.delete().catch((err) => console.warn("Firebase user already removed or not deletable", err));
+      }).then(() => {
         shazamme.endSession();
         loading == null ? void 0 : loading.remove();
         site == null ? void 0 : site.toast(data.config.messageDeleted || "Your account has been deleted");
@@ -917,9 +923,7 @@ var __shazWidgetExport = (() => {
         loading == null ? void 0 : loading.remove();
       });
       w2.sub(Subscribe.loginConfirm, (user) => {
-        user.delete().then(() => {
-          submit();
-        });
+        submit(user);
         w2.unsub(Subscribe.loginConfirm);
         w2.unsub(Subscribe.loginCancel);
       });

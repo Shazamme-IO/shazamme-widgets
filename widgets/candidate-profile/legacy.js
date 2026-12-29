@@ -1125,14 +1125,22 @@ const deleteAccount = (u, w) => {
 
     ux.el.append(loading);
 
-    let submit = () => shazamme.site().then( s =>
+    let submit = (user) => user.getIdToken(true).then( idToken => shazamme.site().then( s =>
         shazamme.submit({
             "action": "Delete Candidate",
             "siteID": s.siteID,
             "candidateID": u.candidateID,
             "uid": u.firebaseUserID,
+            "idToken": idToken,
         })
-    )
+    ))
+    .then( r => {
+        if (!JSON.parse(r.status)) {
+            return Promise.reject(r);
+        }
+
+        return user.delete().catch( err => console.warn('Firebase user already removed or not deletable', err) );
+    })
     .then( () => {
         shazamme.endSession();
 
@@ -1148,9 +1156,7 @@ const deleteAccount = (u, w) => {
     });
 
     w.sub(Subscribe.loginConfirm, user => {
-        user.delete().then( () => {
-            submit();
-        });
+        submit(user);
 
         w.unsub(Subscribe.loginConfirm);
         w.unsub(Subscribe.loginCancel);

@@ -1,5 +1,5 @@
 /* shazamme-widgets — shazamme-widgets v0.1.0
- * Build d32632027dfc. Registers window.ShazammeWidget["<name>"].
+ * Build 5b3d1174c7ea. Registers window.ShazammeWidget["<name>"].
  */
 
 var __shazWidgetExport = (() => {
@@ -1076,6 +1076,7 @@ var __shazWidgetExport = (() => {
           return;
         }
         shazamme.user().then((u) => {
+          var _a, _b;
           const c = u == null ? void 0 : u.candidate;
           if (!c) {
             return;
@@ -1083,12 +1084,21 @@ var __shazWidgetExport = (() => {
           w.unsub("site-auth");
           ux.showLoading();
           $(element).find(".editCand-inputBox input").val("");
-          fb.delete(secret).then(() => shazamme.submit({
+          const fbUser = firebase.auth().currentUser;
+          const provider = (_b = (_a = fbUser == null ? void 0 : fbUser.providerData) == null ? void 0 : _a[0]) == null ? void 0 : _b.providerId;
+          const reauth = () => provider === "password" ? fbUser.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(fbUser.email, secret)) : fbUser.reauthenticateWithPopup(provider === "google.com" ? new firebase.auth.GoogleAuthProvider() : new firebase.auth.FacebookAuthProvider());
+          (!fbUser ? Promise.reject(new Error("Please sign in again to delete your account")) : reauth().then(() => fbUser.getIdToken(true))).then((idToken) => shazamme.submit({
             "action": "Delete Candidate",
             "candidateID": c.candidateID,
             "siteID": c.siteID,
-            "uid": c.firebaseUserID
+            "uid": c.firebaseUserID,
+            "idToken": idToken
           })).then((r) => {
+            if (!JSON.parse(r.status)) {
+              return Promise.reject(r);
+            }
+            return fbUser.delete().catch((err) => console.warn("Firebase user already removed or not deletable", err)).then(() => r);
+          }).then((r) => {
             if (JSON.parse(r.status)) {
               shazamme.endSession();
               $.get("/deleted-candidate", function(res) {
