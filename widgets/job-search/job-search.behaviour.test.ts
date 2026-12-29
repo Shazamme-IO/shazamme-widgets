@@ -140,3 +140,98 @@ describe('job-search keyword matching', () => {
     expect(w.options('state')).toEqual(['No jobs available']);
   });
 });
+
+describe('job-search geo field with a typed address and no suggestion picked', () => {
+  interface Prediction { place_id: string; description: string }
+
+  async function mountGeo(predictions: Prediction[]) {
+    document.body.innerHTML = `
+      <div id="w" class="job-search-root">
+        <div class="gapi-map"></div>
+        <input data-gapi="geo" data-gapi-text="geoAddress" id="geoSearch">
+        <select data-filter="geoRange"><option value="50" selected>50</option></select>
+        <div data-prediction></div>
+        <button class="searchBtn">Search</button>
+      </div>`;
+
+    const published: Record<string, unknown>[] = [];
+    const widget = {
+      log: () => widget,
+      sub: () => widget,
+      pub: (_m: string, p: Record<string, unknown>) => { published.push({ ...p }); },
+    };
+
+    Object.assign(globalThis, {
+      $,
+      Fuse: function Fuse(this: { search: () => [] }) { this.search = () => []; },
+      google: {
+        maps: {
+          places: {
+            AutocompleteService: function AutocompleteService(this: { getPlacePredictions: unknown }) {
+              this.getPlacePredictions = (_q: unknown, cb: (r: Prediction[]) => void) => cb(predictions);
+            },
+            PlacesService: function PlacesService(this: { getDetails: unknown }) {
+              this.getDetails = (_q: unknown, cb: (d: unknown) => void) =>
+                cb({ geometry: { location: { lat: () => 37.74, lng: () => -84.29 } } });
+            },
+          },
+        },
+      },
+      shazamme: {
+        ready: () => Promise.resolve(),
+        site: () => Promise.resolve({ siteID: 'site1' }),
+        fetch: () => Promise.resolve(JOBS.map((j) => ({ data: { ...j.data } }))),
+        bag: () => ({}),
+        register: () => widget,
+        gapi: () => ({ maps: () => Promise.resolve() }),
+      },
+    });
+
+    const data = { config: { googleApiKey: 'k', showGeoSearch: true }, siteId: 'site1' };
+    new Function('element', 'data', `var f; ${src}`)(document.getElementById('w'), data);
+    await settle();
+
+    const field = () => document.getElementById('geoSearch') as HTMLInputElement;
+    const type = async (text: string): Promise<void> => {
+      ($('#geoSearch') as unknown as { val(v: string): { trigger(e: string): unknown } }).val(text).trigger('keyup');
+      await settle();
+      $('#geoSearch').val(text).trigger('blur');
+      await settle();
+    };
+    const tapSearch = async (): Promise<void> => {
+      ($('.searchBtn') as unknown as { trigger(e: string): unknown }).trigger('click');
+      await settle();
+    };
+
+    return { field, type, tapSearch, published };
+  }
+
+  it('keeps the typed ZIP in the field after it loses focus', async () => {
+    const w = await mountGeo([{ place_id: 'p1', description: 'Richmond, KY 40475, USA' }]);
+    await w.type('40475');
+
+    expect(w.field().value).toBe('40475');
+  });
+
+  it('sends the first suggestion as the geo filter on search', async () => {
+    const w = await mountGeo([{ place_id: 'p1', description: 'Richmond, KY 40475, USA' }]);
+    await w.type('40475');
+    await w.tapSearch();
+
+    expect(w.published.at(-1)).toMatchObject({
+      geo: ['37.74,-84.29'],
+      geoAddress: ['Richmond, KY 40475, USA'],
+      geoRange: ['50'],
+    });
+    expect(w.field().value).toBe('Richmond, KY 40475, USA');
+  });
+
+  it('falls back to a location keyword when Google has no suggestion', async () => {
+    const w = await mountGeo([]);
+    await w.type('40475');
+    await w.tapSearch();
+
+    expect(w.published.at(-1)).toMatchObject({ location: ['40475'] });
+    expect(w.published.at(-1)).not.toHaveProperty('geo');
+  });
+});

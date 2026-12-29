@@ -173,6 +173,7 @@ function UX() {
 
 const LOCATION_FILTERS = ['state', 'city', 'country'];
 const NO_JOBS_TEXT = data.config.NoJobsPlaceholder || 'No jobs available';
+const GEO_RESOLVE_TIMEOUT_MS = 4000;
 
 const shApi = new ShApi();
 const ux = new UX();
@@ -220,8 +221,12 @@ const main = (w) => {
         },
     }
 
+    // Replaced below when the geo field is on: it turns typed geo text into a geo filter.
+    let resolveTypedGeo = () => Promise.resolve({});
+    let search = () => resolveTypedGeo().then(submitSearch);
+
     ux.el.find('.searchBtn').click(function() {
-        submitSearch();
+        search();
     });
 
     ux.el.find('[data-filter]').on('change', function() {
@@ -307,13 +312,75 @@ const main = (w) => {
             let field = $(this);
 
             setTimeout( () => {
-                field
-                    .val(field.attr('_last'))
-                    .siblings('[data-prediction]')
-                    .hide();
+                // _last is a picked suggestion. With none picked, keep the typed text so
+                // submit can resolve it — blanking it sent the search with no location.
+                if (field.attr('_last')) {
+                    field.val(field.attr('_last'));
+                }
+
+                field.siblings('[data-prediction]').hide();
 
                 fetchValues().catch( e => console.warn('[job-search] refresh failed', e) );
             }, 300);
+        })
+        .on('keypress', function(e) {
+            if (e.which === 13) {
+                $(this).blur().siblings('[data-prediction]').hide();
+                search();
+            }
+        });
+
+        // Typed text with no suggestion picked resolves to the first suggestion, the one
+        // the visitor would most likely have tapped. If Google returns nothing in time the
+        // text goes through as a plain location keyword.
+        resolveTypedGeo = () => new Promise( resolve => {
+            const field = ux.el.find('[data-gapi]').first();
+            const range = field.siblings('[data-filter=geoRange]');
+            const text = (field.val() || '').trim();
+
+            if (field.length === 0 || text.length === 0 || activeFilter[field.attr('data-gapi')]) {
+                resolve({});
+                return;
+            }
+
+            clearTimeout(field[0]._debounce);
+
+            let done = false;
+            const finish = (geo, label) => {
+                if (done) return;
+                done = true;
+
+                if (!geo) {
+                    resolve({ location: [text] });
+                    return;
+                }
+
+                activeFilter[field.attr('data-gapi')] = [geo];
+                activeFilter[field.attr('data-gapi-text')] = [label];
+
+                if (range.length > 0) {
+                    activeFilter[range.attr('data-filter')] = [range.val()];
+                }
+
+                field.val(label).attr('_last', label);
+                resolve({});
+            };
+
+            setTimeout( () => finish(), GEO_RESOLVE_TIMEOUT_MS );
+
+            autocomplete.getPlacePredictions({ input: text }, r => {
+                const p = r?.[0];
+
+                if (!p) {
+                    finish();
+                    return;
+                }
+
+                places.getDetails({ placeId: p.place_id, fields: ['geometry'] }, d => {
+                    const loc = d?.geometry?.location;
+                    finish(loc && `${loc.lat()},${loc.lng()}`, p.description);
+                });
+            });
         });
     }
 
@@ -419,7 +486,7 @@ const main = (w) => {
                     field.blur();
                     field.siblings('[data-prediction]').hide();
 
-                    submitSearch();
+                    search();
                     break;
             }
         })
@@ -662,7 +729,7 @@ const main = (w) => {
         }
     });
 
-    let submitSearch = () => {
+    let submitSearch = (extra = {}) => {
         let push = (p, n, v) => {
             if (v?.length > 0) {
                 if (data.config.useRedirect) {
@@ -674,9 +741,10 @@ const main = (w) => {
         }
 
         let params = [];
+        let filters = { ...activeFilter, ...extra };
 
-        for (let i in activeFilter) {
-            push(params, i, activeFilter[i]);
+        for (let i in filters) {
+            push(params, i, filters[i]);
         }
 
         if(params.length == 0) {
@@ -716,7 +784,7 @@ const main = (w) => {
                 ux.el.find(`[data-autocomplete=keyword]`).val('');
             }
 
-            if (!(p?.geo?.length > 0)) {
+            if (!(p?.geo?.length > 0) && !(p?.geoAddress?.length > 0)) {
                 ux.el.find(`[data-gapi=geo]`).val('');
             }
 
