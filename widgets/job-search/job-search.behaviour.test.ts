@@ -144,7 +144,11 @@ describe('job-search keyword matching', () => {
 describe('job-search geo field with a typed address and no suggestion picked', () => {
   interface Prediction { place_id: string; description: string }
 
-  async function mountGeo(predictions: Prediction[]) {
+  type Predict = (input: string) => Prediction[];
+  const resolvedAs: Predict = (input) => [{ place_id: input, description: `${input} Resolved` }];
+
+  async function mountGeo(predictions: Prediction[] | Predict, delayMs = 0) {
+    const predict: Predict = typeof predictions === 'function' ? predictions : () => predictions;
     document.body.innerHTML = `
       <div id="w" class="job-search-root">
         <div class="gapi-map"></div>
@@ -168,7 +172,8 @@ describe('job-search geo field with a typed address and no suggestion picked', (
         maps: {
           places: {
             AutocompleteService: function AutocompleteService(this: { getPlacePredictions: unknown }) {
-              this.getPlacePredictions = (_q: unknown, cb: (r: Prediction[]) => void) => cb(predictions);
+              this.getPlacePredictions = (q: { input: string }, cb: (r: Prediction[]) => void) =>
+                (delayMs > 0 ? setTimeout(() => cb(predict(q.input)), delayMs) : cb(predict(q.input)));
             },
             PlacesService: function PlacesService(this: { getDetails: unknown }) {
               this.getDetails = (_q: unknown, cb: (d: unknown) => void) =>
@@ -203,7 +208,19 @@ describe('job-search geo field with a typed address and no suggestion picked', (
       await settle();
     };
 
-    return { field, type, tapSearch, published };
+    const pick = async (text: string): Promise<void> => {
+      ($('#geoSearch') as unknown as { val(v: string): { trigger(e: string): unknown } }).val(text).trigger('keyup');
+      await settle();
+      await settle(); // keyup debounce is 500ms
+      ($('[data-prediction] .resultText:not(.close)') as unknown as { trigger(e: string): unknown }).trigger('click');
+      await settle();
+    };
+    const editAndTapSearch = (text: string): void => {
+      ($('#geoSearch') as unknown as { val(v: string): { trigger(e: string): unknown } }).val(text).trigger('keyup');
+      ($('.searchBtn') as unknown as { trigger(e: string): unknown }).trigger('click');
+    };
+
+    return { field, type, tapSearch, pick, editAndTapSearch, published };
   }
 
   it('keeps the typed ZIP in the field after it loses focus', async () => {
@@ -233,5 +250,45 @@ describe('job-search geo field with a typed address and no suggestion picked', (
 
     expect(w.published.at(-1)).toMatchObject({ location: ['40475'] });
     expect(w.published.at(-1)).not.toHaveProperty('geo');
+  });
+
+  it('searches the edited text, not a stale pick, when the visitor submits straight after editing', async () => {
+    const w = await mountGeo(resolvedAs);
+    await w.pick('Richmond');
+    expect(w.field().value).toBe('Richmond Resolved');
+    w.editAndTapSearch('Lexington');
+    await settle();
+
+    expect(w.published.at(-1)).toMatchObject({ geoAddress: ['Lexington Resolved'] });
+  });
+
+  it('keeps a picked suggestion as the filter when it is still in the field', async () => {
+    const w = await mountGeo(resolvedAs);
+    await w.pick('Richmond');
+    await w.tapSearch();
+
+    expect(w.published.at(-1)).toMatchObject({ geoAddress: ['Richmond Resolved'] });
+  });
+
+  it('submits once when search is tapped twice during the lookup', async () => {
+    const w = await mountGeo(resolvedAs, 100);
+    $('#geoSearch').val('40475');
+    const tap = () => ($('.searchBtn') as unknown as { trigger(e: string): unknown }).trigger('click');
+    tap();
+    tap();
+    await settle();
+
+    expect(w.published).toHaveLength(1);
+  });
+
+  it('ignores a lookup answer for text the visitor has since changed', async () => {
+    const w = await mountGeo(resolvedAs, 100);
+    $('#geoSearch').val('40475');
+    ($('.searchBtn') as unknown as { trigger(e: string): unknown }).trigger('click');
+    $('#geoSearch').val('4047');
+    await settle();
+
+    expect(w.published.at(-1)).not.toHaveProperty('geo');
+    expect(w.field().value).toBe('4047');
   });
 });

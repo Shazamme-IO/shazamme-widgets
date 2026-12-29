@@ -1981,14 +1981,16 @@ let enableProximitySearch = () => {
         clearTimeout(this._debounce);
         field.siblings('[data-prediction]').hide();
 
+        // Edited away from a picked suggestion: forget it now, not after the debounce,
+        // so a quick blur can't restore it.
+        if (field.val() !== field.attr('_last')) {
+            field.attr('_last', '');
+        }
+
         this._debounce = setTimeout( async () => {
             let value = field.val();
 
-            delete activeFilter[field.attr('data-gapi')];
-            delete activeFilter[range.attr('data-filter')];
-            delete activeFilter[field.attr('data-gapi-text')];
-
-            field.attr('_last', '');
+            clearTypedGeo(field, range);
 
             if (value.length == 0) {
                 showJobs(0);
@@ -2064,17 +2066,25 @@ let enableProximitySearch = () => {
         let range = field.parents('.section-keyword-search').find('[data-filter=geoRange]');
         let text = (field.val() || '').trim();
 
-        if (text.length === 0 || field.attr('_last')) {
+        if (text.length === 0 || (field.attr('_last') && text === field.attr('_last'))) {
             resolve();
             return;
         }
 
+        // The keyup debounce that would clear a stale pick is cancelled, so clear it here.
         clearTimeout(field[0]._debounce);
+        clearTypedGeo(field, range);
 
         let done = false;
         let finish = (loc, label) => {
             if (done) return;
             done = true;
+
+            // The visitor kept typing while Google answered: this answer is for old text.
+            if ((field.val() || '').trim() !== text) {
+                resolve();
+                return;
+            }
 
             if (loc) {
                 activeFilter[field.attr('data-gapi')] = [{ lat: loc.lat(), lon: loc.lng() }];
@@ -2085,6 +2095,10 @@ let enableProximitySearch = () => {
                 }
 
                 field.val(label).attr('_last', label);
+            } else if (!activeFilter.location) {
+                // No match: filter on the text as typed so the results match the field.
+                activeFilter.location = [text.toLowerCase()];
+                field.attr('_typedLocation', '1');
             }
 
             resolve();
@@ -2092,17 +2106,36 @@ let enableProximitySearch = () => {
 
         setTimeout( () => finish(), GEO_RESOLVE_TIMEOUT_MS );
 
-        autocomplete.getPlacePredictions({ input: text }, r => {
-            let p = r?.[0];
+        try {
+            autocomplete.getPlacePredictions({ input: text }, r => {
+                let p = r?.[0];
 
-            if (!p) {
-                finish();
-                return;
-            }
+                if (!p) {
+                    finish();
+                    return;
+                }
 
-            places.getDetails({ placeId: p.place_id, fields: ['geometry'] }, d => finish(d?.geometry?.location, p.description));
-        });
+                places.getDetails({ placeId: p.place_id, fields: ['geometry'] }, d => finish(d?.geometry?.location, p.description));
+            });
+        } catch (e) {
+            console.warn('[job-results] geo lookup failed', e);
+            finish();
+        }
     });
+
+    // Drops the geo filter and any location keyword this field set as a fallback.
+    let clearTypedGeo = (field, range) => {
+        delete activeFilter[field.attr('data-gapi')];
+        delete activeFilter[range.attr('data-filter')];
+        delete activeFilter[field.attr('data-gapi-text')];
+
+        if (field.attr('_typedLocation')) {
+            delete activeFilter.location;
+            field.removeAttr('_typedLocation');
+        }
+
+        field.attr('_last', '');
+    };
 }
 
 let readConfiguration = (w) =>

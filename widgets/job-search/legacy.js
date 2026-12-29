@@ -223,7 +223,16 @@ const main = (w) => {
 
     // Replaced below when the geo field is on: it turns typed geo text into a geo filter.
     let resolveTypedGeo = () => Promise.resolve({});
-    let search = () => resolveTypedGeo().then(submitSearch);
+    // One search at a time: a second tap while the geo lookup runs joins the first.
+    let pendingSearch = null;
+    let search = () => {
+        pendingSearch = pendingSearch || resolveTypedGeo()
+            .catch( e => { console.warn('[job-search] geo lookup failed', e); return {}; } )
+            .then(submitSearch)
+            .finally( () => { pendingSearch = null; } );
+
+        return pendingSearch;
+    };
 
     ux.el.find('.searchBtn').click(function() {
         search();
@@ -261,6 +270,12 @@ const main = (w) => {
 
             clearTimeout(this._debounce);
             field.siblings('[data-prediction]').hide();
+
+            // Edited away from a picked suggestion: forget it now, not after the debounce,
+            // so a quick blur can't restore it.
+            if (field.val() !== field.attr('_last')) {
+                field.attr('_last', '');
+            }
 
             this._debounce = setTimeout( () => {
                 let value = field.val();
@@ -338,20 +353,38 @@ const main = (w) => {
             const range = field.siblings('[data-filter=geoRange]');
             const text = (field.val() || '').trim();
 
-            if (field.length === 0 || text.length === 0 || activeFilter[field.attr('data-gapi')]) {
+            if (field.length === 0 || text.length === 0) {
                 resolve({});
                 return;
             }
 
+            // A picked suggestion still showing in the field is already the filter.
+            if (activeFilter[field.attr('data-gapi')] && text === field.attr('_last')) {
+                resolve({});
+                return;
+            }
+
+            // Edited after a pick: the old pick is stale. Clear it here because the keyup
+            // debounce that would have cleared it is cancelled.
             clearTimeout(field[0]._debounce);
+            delete activeFilter[field.attr('data-gapi')];
+            delete activeFilter[field.attr('data-gapi-text')];
+            delete activeFilter[range.attr('data-filter')];
+            field.attr('_last', '');
 
             let done = false;
             const finish = (geo, label) => {
                 if (done) return;
                 done = true;
 
+                // The visitor kept typing while Google answered: this answer is for old text.
+                if ((field.val() || '').trim() !== text) {
+                    resolve({});
+                    return;
+                }
+
                 if (!geo) {
-                    resolve({ location: [text] });
+                    resolve(activeFilter.location ? {} : { location: [text] });
                     return;
                 }
 
@@ -368,19 +401,24 @@ const main = (w) => {
 
             setTimeout( () => finish(), GEO_RESOLVE_TIMEOUT_MS );
 
-            autocomplete.getPlacePredictions({ input: text }, r => {
-                const p = r?.[0];
+            try {
+                autocomplete.getPlacePredictions({ input: text }, r => {
+                    const p = r?.[0];
 
-                if (!p) {
-                    finish();
-                    return;
-                }
+                    if (!p) {
+                        finish();
+                        return;
+                    }
 
-                places.getDetails({ placeId: p.place_id, fields: ['geometry'] }, d => {
-                    const loc = d?.geometry?.location;
-                    finish(loc && `${loc.lat()},${loc.lng()}`, p.description);
+                    places.getDetails({ placeId: p.place_id, fields: ['geometry'] }, d => {
+                        const loc = d?.geometry?.location;
+                        finish(loc && `${loc.lat()},${loc.lng()}`, p.description);
+                    });
                 });
-            });
+            } catch (e) {
+                console.warn('[job-search] geo lookup failed', e);
+                finish();
+            }
         });
     }
 

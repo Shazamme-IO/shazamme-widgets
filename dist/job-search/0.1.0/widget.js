@@ -1,5 +1,5 @@
 /* shazamme-widgets — shazamme-widgets v0.1.0
- * Build 22a8963a1089. Registers window.ShazammeWidget["<name>"].
+ * Build 8c94af13a7ec. Registers window.ShazammeWidget["<name>"].
  */
 
 var __shazWidgetExport = (() => {
@@ -224,7 +224,16 @@ var __shazWidgetExport = (() => {
         }
       };
       let resolveTypedGeo = () => Promise.resolve({});
-      let search = () => resolveTypedGeo().then(submitSearch);
+      let pendingSearch = null;
+      let search = () => {
+        pendingSearch = pendingSearch || resolveTypedGeo().catch((e) => {
+          console.warn("[job-search] geo lookup failed", e);
+          return {};
+        }).then(submitSearch).finally(() => {
+          pendingSearch = null;
+        });
+        return pendingSearch;
+      };
       ux.el.find(".searchBtn").click(function() {
         search();
       });
@@ -254,6 +263,9 @@ var __shazWidgetExport = (() => {
           const menu = field.siblings("[data-prediction]");
           clearTimeout(this._debounce);
           field.siblings("[data-prediction]").hide();
+          if (field.val() !== field.attr("_last")) {
+            field.attr("_last", "");
+          }
           this._debounce = setTimeout(() => {
             let value = field.val();
             delete activeFilter[field.attr("data-gapi")];
@@ -306,17 +318,29 @@ var __shazWidgetExport = (() => {
           const field = ux.el.find("[data-gapi]").first();
           const range = field.siblings("[data-filter=geoRange]");
           const text = (field.val() || "").trim();
-          if (field.length === 0 || text.length === 0 || activeFilter[field.attr("data-gapi")]) {
+          if (field.length === 0 || text.length === 0) {
+            resolve({});
+            return;
+          }
+          if (activeFilter[field.attr("data-gapi")] && text === field.attr("_last")) {
             resolve({});
             return;
           }
           clearTimeout(field[0]._debounce);
+          delete activeFilter[field.attr("data-gapi")];
+          delete activeFilter[field.attr("data-gapi-text")];
+          delete activeFilter[range.attr("data-filter")];
+          field.attr("_last", "");
           let done = false;
           const finish = (geo, label) => {
             if (done) return;
             done = true;
+            if ((field.val() || "").trim() !== text) {
+              resolve({});
+              return;
+            }
             if (!geo) {
-              resolve({ location: [text] });
+              resolve(activeFilter.location ? {} : { location: [text] });
               return;
             }
             activeFilter[field.attr("data-gapi")] = [geo];
@@ -328,18 +352,23 @@ var __shazWidgetExport = (() => {
             resolve({});
           };
           setTimeout(() => finish(), GEO_RESOLVE_TIMEOUT_MS);
-          autocomplete.getPlacePredictions({ input: text }, (r) => {
-            const p = r == null ? void 0 : r[0];
-            if (!p) {
-              finish();
-              return;
-            }
-            places.getDetails({ placeId: p.place_id, fields: ["geometry"] }, (d) => {
-              var _a;
-              const loc = (_a = d == null ? void 0 : d.geometry) == null ? void 0 : _a.location;
-              finish(loc && `${loc.lat()},${loc.lng()}`, p.description);
+          try {
+            autocomplete.getPlacePredictions({ input: text }, (r) => {
+              const p = r == null ? void 0 : r[0];
+              if (!p) {
+                finish();
+                return;
+              }
+              places.getDetails({ placeId: p.place_id, fields: ["geometry"] }, (d) => {
+                var _a;
+                const loc = (_a = d == null ? void 0 : d.geometry) == null ? void 0 : _a.location;
+                finish(loc && `${loc.lat()},${loc.lng()}`, p.description);
+              });
             });
-          });
+          } catch (e) {
+            console.warn("[job-search] geo lookup failed", e);
+            finish();
+          }
         });
       }
       ux.el.find("[data-autocomplete]").on("keyup", function() {
