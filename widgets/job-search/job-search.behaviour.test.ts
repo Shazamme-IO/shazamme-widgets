@@ -159,9 +159,10 @@ describe('job-search geo field with a typed address and no suggestion picked', (
       </div>`;
 
     const published: Record<string, unknown>[] = [];
+    const handlers: Record<string, (p: unknown) => void> = {};
     const widget = {
       log: () => widget,
-      sub: () => widget,
+      sub: (m: string, h: (p: unknown) => void) => { handlers[m] = h; return widget; },
       pub: (_m: string, p: Record<string, unknown>) => { published.push({ ...p }); },
     };
 
@@ -220,7 +221,7 @@ describe('job-search geo field with a typed address and no suggestion picked', (
       ($('.searchBtn') as unknown as { trigger(e: string): unknown }).trigger('click');
     };
 
-    return { field, type, tapSearch, pick, editAndTapSearch, published };
+    return { field, type, tapSearch, pick, editAndTapSearch, published, handlers };
   }
 
   it('keeps the typed ZIP in the field after it loses focus', async () => {
@@ -290,6 +291,22 @@ describe('job-search geo field with a typed address and no suggestion picked', (
 
     expect(w.published.at(-1)).toMatchObject({ geoAddress: ['40475 Resolved'] });
     expect(w.field().value).toBe('4047');
+  });
+
+  it('keeps typed text when Job Results publishes its first, empty filter', async () => {
+    const w = await mountGeo(resolvedAs);
+    $('#geoSearch').val('40475');
+    w.handlers['job-search-set']({});
+
+    expect(w.field().value).toBe('40475');
+  });
+
+  it('clears a picked address when Job Results publishes a filter without one', async () => {
+    const w = await mountGeo(resolvedAs);
+    await w.pick('Richmond');
+    w.handlers['job-search-set']({});
+
+    expect(w.field().value).toBe('');
   });
 
   it('starts a new search when the text is edited between taps', async () => {

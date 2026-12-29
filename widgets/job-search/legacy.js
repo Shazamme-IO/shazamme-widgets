@@ -857,8 +857,17 @@ const main = (w) => {
                 ux.el.find(`[data-autocomplete=keyword]`).val('');
             }
 
+            // Clear an address a filter put there, never text the visitor is typing: Job
+            // Results publishes its first (empty) filter only once its feed loads, which can
+            // land seconds into typing on a phone.
             if (!(p?.geo?.length > 0) && !(p?.geoAddress?.length > 0)) {
-                ux.el.find(`[data-gapi=geo]`).val('');
+                ux.el.find(`[data-gapi=geo]`).each( (i, el) => {
+                    let field = $(el);
+
+                    if (field.attr('_last')) {
+                        field.val('').attr('_last', '');
+                    }
+                });
             }
 
             ux.el.find("[data-filter], [data-autocomplete]").trigger('change');

@@ -1,5 +1,5 @@
 /* shazamme-widgets — shazamme-widgets v0.1.0
- * Build d716d110c12d. Registers window.ShazammeWidget["<name>"].
+ * Build 5352707c21b1. Registers window.ShazammeWidget["<name>"].
  */
 
 var __shazWidgetExport = (() => {
@@ -706,7 +706,12 @@ var __shazWidgetExport = (() => {
           ux.el.find(`[data-autocomplete=keyword]`).val("");
         }
         if (!(((_b = p == null ? void 0 : p.geo) == null ? void 0 : _b.length) > 0) && !(((_c = p == null ? void 0 : p.geoAddress) == null ? void 0 : _c.length) > 0)) {
-          ux.el.find(`[data-gapi=geo]`).val("");
+          ux.el.find(`[data-gapi=geo]`).each((i, el) => {
+            let field = $(el);
+            if (field.attr("_last")) {
+              field.val("").attr("_last", "");
+            }
+          });
         }
         ux.el.find("[data-filter], [data-autocomplete]").trigger("change");
       });
