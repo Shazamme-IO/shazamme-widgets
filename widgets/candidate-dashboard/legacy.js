@@ -860,12 +860,27 @@ let main = (w) => {
             $(element).find(".fcLoader").css("display","flex");
             $(element).find(".editCand-inputBox input").val("");
 
-            fb.delete(secret).then( () => shazamme.submit({
+            const fbUser = firebase.auth().currentUser;
+            const getToken = () => fbUser.getIdToken(true);
+
+            (!fbUser
+                ? Promise.reject(new Error('Please sign in again to delete your account'))
+                : fbUser.providerData[0].providerId === 'password'
+                    ? fbUser.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(fbUser.email, secret)).then(getToken)
+                    : getToken())
+            .then( idToken => shazamme.submit({
                 "action": "Delete Candidate",
                 "candidateID": c.candidateID,
                 "siteID": c.siteID,
                 "uid": c.firebaseUserID,
+                "idToken": idToken,
             })).then( r => {
+                if (!JSON.parse(r.status)) {
+                    return Promise.reject(r);
+                }
+
+                return fb.delete(secret).catch( err => console.warn('Firebase user already removed or not deletable', err) ).then( () => r );
+            }).then( r => {
                 if (JSON.parse(r.status)) {
                     shazamme.endSession();
 

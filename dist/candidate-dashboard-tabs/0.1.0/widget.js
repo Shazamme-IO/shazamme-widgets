@@ -1,5 +1,5 @@
 /* shazamme-widgets — shazamme-widgets v0.1.0
- * Build d32632027dfc. Registers window.ShazammeWidget["<name>"].
+ * Build d3ad7be8cd6d. Registers window.ShazammeWidget["<name>"].
  */
 
 var __shazWidgetExport = (() => {
@@ -1083,12 +1083,20 @@ var __shazWidgetExport = (() => {
           w.unsub("site-auth");
           ux.showLoading();
           $(element).find(".editCand-inputBox input").val("");
-          fb.delete(secret).then(() => shazamme.submit({
+          const fbUser = firebase.auth().currentUser;
+          const getToken = () => fbUser.getIdToken(true);
+          (!fbUser ? Promise.reject(new Error("Please sign in again to delete your account")) : fbUser.providerData[0].providerId === "password" ? fbUser.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(fbUser.email, secret)).then(getToken) : getToken()).then((idToken) => shazamme.submit({
             "action": "Delete Candidate",
             "candidateID": c.candidateID,
             "siteID": c.siteID,
-            "uid": c.firebaseUserID
+            "uid": c.firebaseUserID,
+            "idToken": idToken
           })).then((r) => {
+            if (!JSON.parse(r.status)) {
+              return Promise.reject(r);
+            }
+            return fb.delete(secret).catch((err) => console.warn("Firebase user already removed or not deletable", err)).then(() => r);
+          }).then((r) => {
             if (JSON.parse(r.status)) {
               shazamme.endSession();
               $.get("/deleted-candidate", function(res) {
