@@ -229,13 +229,15 @@ const main = (w) => {
         },
     }
 
-    // Replaced below when the geo field is on: it turns typed geo text into a geo filter.
-    // Without a Google key the field still shows, so typed text is sent as a location.
-    let resolveTypedGeo = () => {
-        let text = (ux.el.find('[data-gapi]').first().val() || '').trim();
+    // Typed geo text Google can't resolve is sent as a location keyword, unless another
+    // control already set the location.
+    const typedLocation = (text) => (text.length > 0 && !activeFilter.location ? { location: [text] } : {});
 
-        return Promise.resolve(text.length > 0 && !activeFilter.location ? { location: [text] } : {});
-    };
+    // Replaced below when the geo field is on with a Google key: it turns typed geo text
+    // into a geo filter. Without a key the field still shows, so its text is a location.
+    let resolveTypedGeo = () => Promise.resolve(
+        data.config.showGeoSearch ? typedLocation((ux.el.find('[data-gapi]').first().val() || '').trim()) : {}
+    );
     // A second tap for the same text while its geo lookup runs joins the first; edited
     // text starts a new search.
     let pendingSearch = null;
@@ -411,7 +413,7 @@ const main = (w) => {
                 done = true;
 
                 if (!geo) {
-                    resolve(activeFilter.location ? {} : { location: [text] });
+                    resolve(typedLocation(text));
                     return;
                 }
 
