@@ -1,5 +1,5 @@
 /* shazamme-widgets — shazamme-widgets v0.1.0
- * Build a9e495d90a2c. Registers window.ShazammeWidget["<name>"].
+ * Build e4cce1a74663. Registers window.ShazammeWidget["<name>"].
  */
 
 var __shazWidgetExport = (() => {
@@ -84,6 +84,7 @@ var __shazWidgetExport = (() => {
     };
     const CompanyFields = /^(customField([1-9]|1[0-2])|advertiserName)$/;
     const DefaultCompanyField = "customField6";
+    const GEO_RESOLVE_TIMEOUT_MS = 4e3;
     const Collection = {
       job: {
         name: data.config.JobCollection || "Jobs",
@@ -1717,11 +1718,51 @@ var __shazWidgetExport = (() => {
       }).on("blur", function() {
         let field = $(this);
         setTimeout(() => {
-          field.val(field.attr("_last")).siblings("[data-prediction]").hide();
-          showJobs(0);
-          showFilters();
-          shazamme.pub("job-results-filter-change", activeFilter);
+          field.siblings("[data-prediction]").hide();
+          if (field.attr("_last")) {
+            field.val(field.attr("_last"));
+          }
+          resolveTypedGeo(field).then(() => {
+            showJobs(0);
+            showFilters();
+            shazamme.pub("job-results-filter-change", activeFilter);
+          });
         }, 300);
+      });
+      let resolveTypedGeo = (field) => new Promise((resolve) => {
+        let range = field.parents(".section-keyword-search").find("[data-filter=geoRange]");
+        let text = (field.val() || "").trim();
+        if (text.length === 0 || field.attr("_last")) {
+          resolve();
+          return;
+        }
+        clearTimeout(field[0]._debounce);
+        let done = false;
+        let finish = (loc, label) => {
+          if (done) return;
+          done = true;
+          if (loc) {
+            activeFilter[field.attr("data-gapi")] = [{ lat: loc.lat(), lon: loc.lng() }];
+            activeFilter[field.attr("data-gapi-text")] = [label];
+            if (range.length > 0) {
+              activeFilter[range.attr("data-filter")] = [range.val()];
+            }
+            field.val(label).attr("_last", label);
+          }
+          resolve();
+        };
+        setTimeout(() => finish(), GEO_RESOLVE_TIMEOUT_MS);
+        autocomplete.getPlacePredictions({ input: text }, (r) => {
+          let p = r == null ? void 0 : r[0];
+          if (!p) {
+            finish();
+            return;
+          }
+          places.getDetails({ placeId: p.place_id, fields: ["geometry"] }, (d) => {
+            var _a;
+            return finish((_a = d == null ? void 0 : d.geometry) == null ? void 0 : _a.location, p.description);
+          });
+        });
       });
     };
     let readConfiguration = (w) => w.config().then((c) => {
