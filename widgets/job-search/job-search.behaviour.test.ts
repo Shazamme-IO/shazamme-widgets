@@ -370,3 +370,79 @@ describe('job-search with the geo field off', () => {
     expect(published).toEqual([{ keyword: ['nurse'] }]);
   });
 });
+
+describe('job-search with the geo field on but no Google key', () => {
+  async function mountNoKey(config: Record<string, unknown> = { googleApiKey: '', showGeoSearch: true }) {
+    document.body.innerHTML = `
+      <div id="w" class="job-search-root">
+        <input data-gapi="geo" data-gapi-text="geoAddress" id="geoSearch">
+        <select data-filter="location"><option value=""></option><option value="Sydney">Sydney</option></select>
+        <button class="searchBtn">Search</button>
+      </div>`;
+
+    const published: Record<string, unknown>[] = [];
+    const widget = {
+      log: () => widget,
+      sub: () => widget,
+      pub: (_m: string, p: Record<string, unknown>) => { published.push({ ...p }); },
+    };
+
+    Object.assign(globalThis, {
+      $,
+      google: undefined,
+      Fuse: function Fuse(this: { search: () => [] }) { this.search = () => []; },
+      shazamme: {
+        ready: () => Promise.resolve(),
+        site: () => Promise.resolve({ siteID: 'site1' }),
+        fetch: () => Promise.resolve(JOBS.map((j) => ({ data: { ...j.data } }))),
+        bag: () => ({}),
+        register: () => widget,
+      },
+    });
+
+    const data = { config, siteId: 'site1' };
+    new Function('element', 'data', `var f; ${src}`)(document.getElementById('w'), data);
+    await settle();
+
+    return published;
+  }
+
+  const tapSearch = async (): Promise<void> => {
+    ($('.searchBtn') as unknown as { trigger(e: string): unknown }).trigger('click');
+    await settle();
+  };
+
+  it('sends the typed ZIP as a location keyword', async () => {
+    const published = await mountNoKey();
+    $('#geoSearch').val(' 2000 ');
+    ($('.searchBtn') as unknown as { trigger(e: string): unknown }).trigger('click');
+    await settle();
+
+    expect(published).toEqual([{ location: ['2000'] }]);
+  });
+
+  it('sends no location when the field is empty or only spaces', async () => {
+    const published = await mountNoKey();
+    $('#geoSearch').val('   ');
+    await tapSearch();
+
+    expect(published).toEqual([{}]);
+  });
+
+  it('keeps a location chosen in another control over the typed text', async () => {
+    const published = await mountNoKey();
+    $('[data-filter=location]').val('Sydney').trigger('change');
+    $('#geoSearch').val('2000');
+    await tapSearch();
+
+    expect(published).toEqual([{ location: ['Sydney'] }]);
+  });
+
+  it('ignores a leftover geo field when Geo Search is off', async () => {
+    const published = await mountNoKey({ googleApiKey: 'k', showGeoSearch: false });
+    $('#geoSearch').val('2000');
+    await tapSearch();
+
+    expect(published).toEqual([{}]);
+  });
+});
