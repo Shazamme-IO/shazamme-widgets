@@ -20,6 +20,15 @@ const Path = {
 // Job fields a site may pick as the card's company line (Content > Company Field).
 const CompanyFields = /^(customField([1-9]|1[0-2])|advertiserName)$/;
 const DefaultCompanyField = 'customField6';
+const GEO_RESOLVE_TIMEOUT_MS = 4000;
+
+// ZERO_RESULTS is a normal no-match; anything else (REQUEST_DENIED, OVER_QUERY_LIMIT)
+// is a key or quota problem worth seeing in the console.
+const logPlacesStatus = (status) => {
+    if (status && status !== 'OK' && status !== 'ZERO_RESULTS') {
+        console.warn('[job-results] Google Places lookup failed', status);
+    }
+};
 
 const Collection = {
     job: {
@@ -1980,14 +1989,16 @@ let enableProximitySearch = () => {
         clearTimeout(this._debounce);
         field.siblings('[data-prediction]').hide();
 
+        // Edited away from a picked suggestion: forget it now, not after the debounce,
+        // so a quick blur can't restore it.
+        if (field.val() !== field.attr('_last')) {
+            field.attr('_last', '');
+        }
+
         this._debounce = setTimeout( async () => {
             let value = field.val();
 
-            delete activeFilter[field.attr('data-gapi')];
-            delete activeFilter[range.attr('data-filter')];
-            delete activeFilter[field.attr('data-gapi-text')];
-
-            field.attr('_last', '');
+            clearTypedGeo(field, range);
 
             if (value.length == 0) {
                 showJobs(0);
@@ -2043,16 +2054,113 @@ let enableProximitySearch = () => {
         let field = $(this);
 
         setTimeout( () => {
-            field
-                .val(field.attr('_last'))
-                .siblings('[data-prediction]')
-                .hide();
+            field.siblings('[data-prediction]').hide();
 
-            showJobs(0);
-            showFilters();
-            shazamme.pub('job-results-filter-change', activeFilter);
+            // _last is a picked suggestion. With none picked, resolve the typed text to the
+            // first suggestion instead of blanking it and dropping the location.
+            if (field.attr('_last')) {
+                field.val(field.attr('_last'));
+            }
+
+            let refresh = () => {
+                showJobs(0);
+                showFilters();
+                shazamme.pub('job-results-filter-change', activeFilter);
+            };
+
+            // One refresh, once the typed text is resolved: refreshing first flashed
+            // unfiltered results. GEO_RESOLVE_TIMEOUT_MS caps the wait if Google stalls.
+            resolveTypedGeo(field).then(refresh);
         }, 300);
     });
+
+    let resolveTypedGeo = (field) => new Promise( resolve => {
+        let range = field.parents('.section-keyword-search').find('[data-filter=geoRange]');
+        let text = (field.val() || '').trim();
+
+        // Already applied: a picked suggestion, or typed text already filtering as a keyword.
+        let pickApplied = text === field.attr('_last') && activeFilter[field.attr('data-gapi')];
+        let typedApplied = text === field.attr('_typedLocation') && activeFilter.location?.[0] === text.toLowerCase();
+
+        if (text.length === 0 || pickApplied || typedApplied) {
+            resolve(false);
+            return;
+        }
+
+        // The keyup debounce that would clear a stale pick is cancelled, so clear it here.
+        clearTimeout(field[0]._debounce);
+        clearTypedGeo(field, range);
+
+        let done = false;
+        let finish = (loc, label) => {
+            if (done) return;
+            done = true;
+
+            // The visitor kept typing while Google answered: this answer is for old text.
+            if ((field.val() || '').trim() !== text) {
+                resolve(false);
+                return;
+            }
+
+            if (loc) {
+                activeFilter[field.attr('data-gapi')] = [{ lat: loc.lat(), lon: loc.lng() }];
+                activeFilter[field.attr('data-gapi-text')] = [label];
+
+                if (range.length > 0) {
+                    activeFilter[range.attr('data-filter')] = [range.val()];
+                }
+
+                field.val(label).attr('_last', label);
+            } else {
+                // No match: filter on the text as typed so the results match the field. The
+                // geo field is the location box here, so the typed text wins.
+                activeFilter.location = [text.toLowerCase()];
+                field.attr('_typedLocation', text);
+            }
+
+            resolve(true);
+        };
+
+        setTimeout( () => finish(), GEO_RESOLVE_TIMEOUT_MS );
+
+        try {
+            autocomplete.getPlacePredictions({ input: text }, (r, status) => {
+                let p = r?.[0];
+
+                if (!p) {
+                    logPlacesStatus(status);
+                    finish();
+                    return;
+                }
+
+                places.getDetails({ placeId: p.place_id, fields: ['geometry'] }, (d, detailStatus) => {
+                    if (!d?.geometry?.location) logPlacesStatus(detailStatus);
+                    finish(d?.geometry?.location, p.description);
+                });
+            });
+        } catch (e) {
+            console.warn('[job-results] geo lookup failed', e);
+            finish();
+        }
+    });
+
+    // Drops the geo filter and any location keyword this field set as a fallback.
+    let clearTypedGeo = (field, range) => {
+        delete activeFilter[field.attr('data-gapi')];
+        delete activeFilter[range.attr('data-filter')];
+        delete activeFilter[field.attr('data-gapi-text')];
+
+        // Only drop a location this field set; another source may have replaced it since.
+        let typed = field.attr('_typedLocation');
+
+        if (typed && activeFilter.location?.[0] === typed.toLowerCase()) {
+            delete activeFilter.location;
+        }
+
+        field.removeAttr('_typedLocation');
+
+        field.attr('_last', '');
+    };
 }
 
 let readConfiguration = (w) =>

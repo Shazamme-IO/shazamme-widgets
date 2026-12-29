@@ -1,5 +1,5 @@
 /* shazamme-widgets — shazamme-widgets v0.1.0
- * Build 6862f5015df1. Registers window.ShazammeWidget["<name>"].
+ * Build 5352707c21b1. Registers window.ShazammeWidget["<name>"].
  */
 
 var __shazWidgetExport = (() => {
@@ -182,6 +182,12 @@ var __shazWidgetExport = (() => {
     }
     const LOCATION_FILTERS = ["state", "city", "country"];
     const NO_JOBS_TEXT = data.config.NoJobsPlaceholder || "No jobs available";
+    const GEO_RESOLVE_TIMEOUT_MS = 4e3;
+    const logPlacesStatus = (status) => {
+      if (status && status !== "OK" && status !== "ZERO_RESULTS") {
+        console.warn("[job-search] Google Places lookup failed", status);
+      }
+    };
     const shApi = new ShApi();
     const ux = new UX();
     const main = (w) => {
@@ -222,8 +228,26 @@ var __shazWidgetExport = (() => {
           ]
         }
       };
+      let resolveTypedGeo = () => Promise.resolve({});
+      let pendingSearch = null;
+      let pendingText = null;
+      let search = () => {
+        let text = (ux.el.find("[data-gapi]").first().val() || "").trim();
+        if (pendingSearch && pendingText === text) {
+          return pendingSearch;
+        }
+        pendingText = text;
+        pendingSearch = resolveTypedGeo().catch((e) => {
+          console.warn("[job-search] geo lookup failed", e);
+          return {};
+        }).then(submitSearch).catch((e) => console.warn("[job-search] search failed", e)).finally(() => {
+          pendingSearch = null;
+          pendingText = null;
+        });
+        return pendingSearch;
+      };
       ux.el.find(".searchBtn").click(function() {
-        submitSearch();
+        search();
       });
       ux.el.find("[data-filter]").on("change", function() {
         var _a;
@@ -251,6 +275,9 @@ var __shazWidgetExport = (() => {
           const menu = field.siblings("[data-prediction]");
           clearTimeout(this._debounce);
           field.siblings("[data-prediction]").hide();
+          if (field.val() !== field.attr("_last")) {
+            field.attr("_last", "");
+          }
           this._debounce = setTimeout(() => {
             let value = field.val();
             delete activeFilter[field.attr("data-gapi")];
@@ -287,9 +314,82 @@ var __shazWidgetExport = (() => {
         }).on("blur", function() {
           let field = $(this);
           setTimeout(() => {
-            field.val(field.attr("_last")).siblings("[data-prediction]").hide();
+            if (field.attr("_last")) {
+              field.val(field.attr("_last"));
+            } else {
+              clearGeo(field);
+            }
+            field.siblings("[data-prediction]").hide();
             fetchValues().catch((e) => console.warn("[job-search] refresh failed", e));
           }, 300);
+        }).not("[data-submit]").on("keypress", function(e) {
+          if (e.which === 13) {
+            $(this).blur().siblings("[data-prediction]").hide();
+            search();
+          }
+        });
+        const clearGeo = (field) => {
+          const range = field.siblings("[data-filter=geoRange]");
+          delete activeFilter[field.attr("data-gapi")];
+          delete activeFilter[field.attr("data-gapi-text")];
+          delete activeFilter[range.attr("data-filter")];
+          field.attr("_last", "");
+        };
+        resolveTypedGeo = () => new Promise((resolve) => {
+          const field = ux.el.find("[data-gapi]").first();
+          const range = field.siblings("[data-filter=geoRange]");
+          const text = (field.val() || "").trim();
+          if (field.length === 0 || text.length === 0) {
+            resolve({});
+            return;
+          }
+          if (activeFilter[field.attr("data-gapi")] && text === field.attr("_last")) {
+            resolve({});
+            return;
+          }
+          clearTimeout(field[0]._debounce);
+          clearGeo(field);
+          let done = false;
+          const finish = (geo, label) => {
+            if (done) return;
+            done = true;
+            if (!geo) {
+              resolve(activeFilter.location ? {} : { location: [text] });
+              return;
+            }
+            let extra = {
+              [field.attr("data-gapi")]: [geo],
+              [field.attr("data-gapi-text")]: [label]
+            };
+            if (range.length > 0) {
+              extra[range.attr("data-filter")] = [range.val()];
+            }
+            if ((field.val() || "").trim() === text) {
+              Object.assign(activeFilter, extra);
+              field.val(label).attr("_last", label);
+            }
+            resolve(extra);
+          };
+          setTimeout(() => finish(), GEO_RESOLVE_TIMEOUT_MS);
+          try {
+            autocomplete.getPlacePredictions({ input: text }, (r, status) => {
+              const p = r == null ? void 0 : r[0];
+              if (!p) {
+                logPlacesStatus(status);
+                finish();
+                return;
+              }
+              places.getDetails({ placeId: p.place_id, fields: ["geometry"] }, (d, detailStatus) => {
+                var _a;
+                const loc = (_a = d == null ? void 0 : d.geometry) == null ? void 0 : _a.location;
+                if (!loc) logPlacesStatus(detailStatus);
+                finish(loc && `${loc.lat()},${loc.lng()}`, p.description);
+              });
+            });
+          } catch (e) {
+            console.warn("[job-search] geo lookup failed", e);
+            finish();
+          }
         });
       }
       ux.el.find("[data-autocomplete]").on("keyup", function() {
@@ -357,14 +457,15 @@ var __shazWidgetExport = (() => {
             let field = $(this);
             let filter = field.attr("data-autocomplete") || field.attr("data-filter");
             let value = field.val();
-            if (value.length > 0) {
+            if (!filter) {
+            } else if (value.length > 0) {
               activeFilter[filter] = value.split(",");
             } else {
               delete activeFilter[filter];
             }
             field.blur();
             field.siblings("[data-prediction]").hide();
-            submitSearch();
+            search();
             break;
         }
       });
@@ -562,7 +663,7 @@ var __shazWidgetExport = (() => {
           }).catch(_failFetch);
         }
       });
-      let submitSearch = () => {
+      let submitSearch = (extra = {}) => {
         let push = (p, n, v) => {
           if ((v == null ? void 0 : v.length) > 0) {
             if (data.config.useRedirect) {
@@ -573,8 +674,9 @@ var __shazWidgetExport = (() => {
           }
         };
         let params = [];
-        for (let i in activeFilter) {
-          push(params, i, activeFilter[i]);
+        let filters = { ...activeFilter, ...extra };
+        for (let i in filters) {
+          push(params, i, filters[i]);
         }
         if (params.length == 0) {
           push(params, "keyword", data.config.txt_KeywordFilter);
@@ -594,7 +696,7 @@ var __shazWidgetExport = (() => {
       };
       let jobs = [];
       w.log("widget ready", w).sub("job-search-set", (p) => {
-        var _a, _b;
+        var _a, _b, _c;
         for (let i in p) {
           ux.el.find(`[data-filter=${i}]`).val(p[i][0] || "");
           ux.el.find(`[data-autocomplete=${i}]`).val(p[i].join(", "));
@@ -603,8 +705,13 @@ var __shazWidgetExport = (() => {
         if (!(((_a = p == null ? void 0 : p.keyword) == null ? void 0 : _a.length) > 0)) {
           ux.el.find(`[data-autocomplete=keyword]`).val("");
         }
-        if (!(((_b = p == null ? void 0 : p.geo) == null ? void 0 : _b.length) > 0)) {
-          ux.el.find(`[data-gapi=geo]`).val("");
+        if (!(((_b = p == null ? void 0 : p.geo) == null ? void 0 : _b.length) > 0) && !(((_c = p == null ? void 0 : p.geoAddress) == null ? void 0 : _c.length) > 0)) {
+          ux.el.find(`[data-gapi=geo]`).each((i, el) => {
+            let field = $(el);
+            if (field.attr("_last")) {
+              field.val("").attr("_last", "");
+            }
+          });
         }
         ux.el.find("[data-filter], [data-autocomplete]").trigger("change");
       });

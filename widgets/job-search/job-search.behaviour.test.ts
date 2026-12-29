@@ -140,3 +140,233 @@ describe('job-search keyword matching', () => {
     expect(w.options('state')).toEqual(['No jobs available']);
   });
 });
+
+describe('job-search geo field with a typed address and no suggestion picked', () => {
+  interface Prediction { place_id: string; description: string }
+
+  type Predict = (input: string) => Prediction[];
+  const resolvedAs: Predict = (input) => [{ place_id: input, description: `${input} Resolved` }];
+
+  async function mountGeo(predictions: Prediction[] | Predict, delayMs = 0) {
+    const predict: Predict = typeof predictions === 'function' ? predictions : () => predictions;
+    document.body.innerHTML = `
+      <div id="w" class="job-search-root">
+        <div class="gapi-map"></div>
+        <input data-gapi="geo" data-gapi-text="geoAddress" id="geoSearch">
+        <select data-filter="geoRange"><option value="50" selected>50</option></select>
+        <div data-prediction></div>
+        <button class="searchBtn">Search</button>
+      </div>`;
+
+    const published: Record<string, unknown>[] = [];
+    const handlers: Record<string, (p: unknown) => void> = {};
+    const widget = {
+      log: () => widget,
+      sub: (m: string, h: (p: unknown) => void) => { handlers[m] = h; return widget; },
+      pub: (_m: string, p: Record<string, unknown>) => { published.push({ ...p }); },
+    };
+
+    Object.assign(globalThis, {
+      $,
+      Fuse: function Fuse(this: { search: () => [] }) { this.search = () => []; },
+      google: {
+        maps: {
+          places: {
+            AutocompleteService: function AutocompleteService(this: { getPlacePredictions: unknown }) {
+              this.getPlacePredictions = (q: { input: string }, cb: (r: Prediction[]) => void) =>
+                (delayMs > 0 ? setTimeout(() => cb(predict(q.input)), delayMs) : cb(predict(q.input)));
+            },
+            PlacesService: function PlacesService(this: { getDetails: unknown }) {
+              this.getDetails = (_q: unknown, cb: (d: unknown) => void) =>
+                cb({ geometry: { location: { lat: () => 37.74, lng: () => -84.29 } } });
+            },
+          },
+        },
+      },
+      shazamme: {
+        ready: () => Promise.resolve(),
+        site: () => Promise.resolve({ siteID: 'site1' }),
+        fetch: () => Promise.resolve(JOBS.map((j) => ({ data: { ...j.data } }))),
+        bag: () => ({}),
+        register: () => widget,
+        gapi: () => ({ maps: () => Promise.resolve() }),
+      },
+    });
+
+    const data = { config: { googleApiKey: 'k', showGeoSearch: true }, siteId: 'site1' };
+    new Function('element', 'data', `var f; ${src}`)(document.getElementById('w'), data);
+    await settle();
+
+    const field = () => document.getElementById('geoSearch') as HTMLInputElement;
+    const type = async (text: string): Promise<void> => {
+      ($('#geoSearch') as unknown as { val(v: string): { trigger(e: string): unknown } }).val(text).trigger('keyup');
+      await settle();
+      $('#geoSearch').val(text).trigger('blur');
+      await settle();
+    };
+    const tapSearch = async (): Promise<void> => {
+      ($('.searchBtn') as unknown as { trigger(e: string): unknown }).trigger('click');
+      await settle();
+    };
+
+    const pick = async (text: string): Promise<void> => {
+      ($('#geoSearch') as unknown as { val(v: string): { trigger(e: string): unknown } }).val(text).trigger('keyup');
+      await settle();
+      await settle(); // keyup debounce is 500ms
+      ($('[data-prediction] .resultText:not(.close)') as unknown as { trigger(e: string): unknown }).trigger('click');
+      await settle();
+    };
+    const editAndTapSearch = (text: string): void => {
+      ($('#geoSearch') as unknown as { val(v: string): { trigger(e: string): unknown } }).val(text).trigger('keyup');
+      ($('.searchBtn') as unknown as { trigger(e: string): unknown }).trigger('click');
+    };
+
+    return { field, type, tapSearch, pick, editAndTapSearch, published, handlers };
+  }
+
+  it('keeps the typed ZIP in the field after it loses focus', async () => {
+    const w = await mountGeo([{ place_id: 'p1', description: 'Richmond, KY 40475, USA' }]);
+    await w.type('40475');
+
+    expect(w.field().value).toBe('40475');
+  });
+
+  it('sends the first suggestion as the geo filter on search', async () => {
+    const w = await mountGeo([{ place_id: 'p1', description: 'Richmond, KY 40475, USA' }]);
+    await w.type('40475');
+    await w.tapSearch();
+
+    expect(w.published.at(-1)).toMatchObject({
+      geo: ['37.74,-84.29'],
+      geoAddress: ['Richmond, KY 40475, USA'],
+      geoRange: ['50'],
+    });
+    expect(w.field().value).toBe('Richmond, KY 40475, USA');
+  });
+
+  it('falls back to a location keyword when Google has no suggestion', async () => {
+    const w = await mountGeo([]);
+    await w.type('40475');
+    await w.tapSearch();
+
+    expect(w.published.at(-1)).toMatchObject({ location: ['40475'] });
+    expect(w.published.at(-1)).not.toHaveProperty('geo');
+  });
+
+  it('searches the edited text, not a stale pick, when the visitor submits straight after editing', async () => {
+    const w = await mountGeo(resolvedAs);
+    await w.pick('Richmond');
+    expect(w.field().value).toBe('Richmond Resolved');
+    w.editAndTapSearch('Lexington');
+    await settle();
+
+    expect(w.published.at(-1)).toMatchObject({ geoAddress: ['Lexington Resolved'] });
+  });
+
+  it('keeps a picked suggestion as the filter when it is still in the field', async () => {
+    const w = await mountGeo(resolvedAs);
+    await w.pick('Richmond');
+    await w.tapSearch();
+
+    expect(w.published.at(-1)).toMatchObject({ geoAddress: ['Richmond Resolved'] });
+  });
+
+  it('submits once when search is tapped twice during the lookup', async () => {
+    const w = await mountGeo(resolvedAs, 100);
+    $('#geoSearch').val('40475');
+    const tap = () => ($('.searchBtn') as unknown as { trigger(e: string): unknown }).trigger('click');
+    tap();
+    tap();
+    await settle();
+
+    expect(w.published).toHaveLength(1);
+  });
+
+  it('searches the tapped text but leaves the field alone when the visitor types on', async () => {
+    const w = await mountGeo(resolvedAs, 100);
+    $('#geoSearch').val('40475');
+    ($('.searchBtn') as unknown as { trigger(e: string): unknown }).trigger('click');
+    $('#geoSearch').val('4047');
+    await settle();
+
+    expect(w.published.at(-1)).toMatchObject({ geoAddress: ['40475 Resolved'] });
+    expect(w.field().value).toBe('4047');
+  });
+
+  it('keeps typed text when Job Results publishes its first, empty filter', async () => {
+    const w = await mountGeo(resolvedAs);
+    $('#geoSearch').val('40475');
+    w.handlers['job-search-set']({});
+
+    expect(w.field().value).toBe('40475');
+  });
+
+  it('clears a picked address when Job Results publishes a filter without one', async () => {
+    const w = await mountGeo(resolvedAs);
+    await w.pick('Richmond');
+    w.handlers['job-search-set']({});
+
+    expect(w.field().value).toBe('');
+  });
+
+  it('starts a new search when the text is edited between taps', async () => {
+    const w = await mountGeo(resolvedAs, 100);
+    const tap = () => ($('.searchBtn') as unknown as { trigger(e: string): unknown }).trigger('click');
+    $('#geoSearch').val('Sydney');
+    tap();
+    $('#geoSearch').val('Melbourne');
+    tap();
+    await settle();
+
+    expect(w.published.map((p) => p.geoAddress)).toEqual([['Sydney Resolved'], ['Melbourne Resolved']]);
+  });
+
+  it('falls back to a location keyword when Google never answers', async () => {
+    const w = await mountGeo(resolvedAs, 60_000);
+    $('#geoSearch').val('40475');
+    ($('.searchBtn') as unknown as { trigger(e: string): unknown }).trigger('click');
+    await new Promise((r) => setTimeout(r, 4_500));
+
+    expect(w.published.at(-1)).toMatchObject({ location: ['40475'] });
+  }, 10_000);
+});
+
+describe('job-search with the geo field off', () => {
+  it('submits the same filters as before, with no Google lookup', async () => {
+    document.body.innerHTML = `
+      <div id="w" class="job-search-root">
+        <input data-autocomplete="keyword" data-submit>
+        <button class="searchBtn">Search</button>
+      </div>`;
+
+    const published: Record<string, unknown>[] = [];
+    const widget = {
+      log: () => widget,
+      sub: () => widget,
+      pub: (_m: string, p: Record<string, unknown>) => { published.push({ ...p }); },
+    };
+
+    Object.assign(globalThis, {
+      $,
+      google: undefined,
+      Fuse: function Fuse(this: { search: () => [] }) { this.search = () => []; },
+      shazamme: {
+        ready: () => Promise.resolve(),
+        site: () => Promise.resolve({ siteID: 'site1' }),
+        fetch: () => Promise.resolve(JOBS.map((j) => ({ data: { ...j.data } }))),
+        bag: () => ({}),
+        register: () => widget,
+      },
+    });
+
+    const data = { config: { toggleJobName: true }, siteId: 'site1' };
+    new Function('element', 'data', `var f; ${src}`)(document.getElementById('w'), data);
+    await settle();
+
+    $('[data-autocomplete=keyword]').val('nurse').trigger('change');
+    ($('.searchBtn') as unknown as { trigger(e: string): unknown }).trigger('click');
+    await settle();
+
+    expect(published).toEqual([{ keyword: ['nurse'] }]);
+  });
+});

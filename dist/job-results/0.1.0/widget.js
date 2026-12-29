@@ -1,5 +1,5 @@
 /* shazamme-widgets — shazamme-widgets v0.1.0
- * Build a9e495d90a2c. Registers window.ShazammeWidget["<name>"].
+ * Build bbb3027c3ebc. Registers window.ShazammeWidget["<name>"].
  */
 
 var __shazWidgetExport = (() => {
@@ -84,6 +84,12 @@ var __shazWidgetExport = (() => {
     };
     const CompanyFields = /^(customField([1-9]|1[0-2])|advertiserName)$/;
     const DefaultCompanyField = "customField6";
+    const GEO_RESOLVE_TIMEOUT_MS = 4e3;
+    const logPlacesStatus = (status) => {
+      if (status && status !== "OK" && status !== "ZERO_RESULTS") {
+        console.warn("[job-results] Google Places lookup failed", status);
+      }
+    };
     const Collection = {
       job: {
         name: data.config.JobCollection || "Jobs",
@@ -1672,12 +1678,12 @@ var __shazWidgetExport = (() => {
         let range = field.parents(".section-keyword-search").find("[data-filter=geoRange]");
         clearTimeout(this._debounce);
         field.siblings("[data-prediction]").hide();
+        if (field.val() !== field.attr("_last")) {
+          field.attr("_last", "");
+        }
         this._debounce = setTimeout(async () => {
           let value = field.val();
-          delete activeFilter[field.attr("data-gapi")];
-          delete activeFilter[range.attr("data-filter")];
-          delete activeFilter[field.attr("data-gapi-text")];
-          field.attr("_last", "");
+          clearTypedGeo(field, range);
           if (value.length == 0) {
             showJobs(0);
             showFilters();
@@ -1717,12 +1723,83 @@ var __shazWidgetExport = (() => {
       }).on("blur", function() {
         let field = $(this);
         setTimeout(() => {
-          field.val(field.attr("_last")).siblings("[data-prediction]").hide();
-          showJobs(0);
-          showFilters();
-          shazamme.pub("job-results-filter-change", activeFilter);
+          field.siblings("[data-prediction]").hide();
+          if (field.attr("_last")) {
+            field.val(field.attr("_last"));
+          }
+          let refresh = () => {
+            showJobs(0);
+            showFilters();
+            shazamme.pub("job-results-filter-change", activeFilter);
+          };
+          resolveTypedGeo(field).then(refresh);
         }, 300);
       });
+      let resolveTypedGeo = (field) => new Promise((resolve) => {
+        var _a;
+        let range = field.parents(".section-keyword-search").find("[data-filter=geoRange]");
+        let text = (field.val() || "").trim();
+        let pickApplied = text === field.attr("_last") && activeFilter[field.attr("data-gapi")];
+        let typedApplied = text === field.attr("_typedLocation") && ((_a = activeFilter.location) == null ? void 0 : _a[0]) === text.toLowerCase();
+        if (text.length === 0 || pickApplied || typedApplied) {
+          resolve(false);
+          return;
+        }
+        clearTimeout(field[0]._debounce);
+        clearTypedGeo(field, range);
+        let done = false;
+        let finish = (loc, label) => {
+          if (done) return;
+          done = true;
+          if ((field.val() || "").trim() !== text) {
+            resolve(false);
+            return;
+          }
+          if (loc) {
+            activeFilter[field.attr("data-gapi")] = [{ lat: loc.lat(), lon: loc.lng() }];
+            activeFilter[field.attr("data-gapi-text")] = [label];
+            if (range.length > 0) {
+              activeFilter[range.attr("data-filter")] = [range.val()];
+            }
+            field.val(label).attr("_last", label);
+          } else {
+            activeFilter.location = [text.toLowerCase()];
+            field.attr("_typedLocation", text);
+          }
+          resolve(true);
+        };
+        setTimeout(() => finish(), GEO_RESOLVE_TIMEOUT_MS);
+        try {
+          autocomplete.getPlacePredictions({ input: text }, (r, status) => {
+            let p = r == null ? void 0 : r[0];
+            if (!p) {
+              logPlacesStatus(status);
+              finish();
+              return;
+            }
+            places.getDetails({ placeId: p.place_id, fields: ["geometry"] }, (d, detailStatus) => {
+              var _a2, _b;
+              if (!((_a2 = d == null ? void 0 : d.geometry) == null ? void 0 : _a2.location)) logPlacesStatus(detailStatus);
+              finish((_b = d == null ? void 0 : d.geometry) == null ? void 0 : _b.location, p.description);
+            });
+          });
+        } catch (e) {
+          console.warn("[job-results] geo lookup failed", e);
+          finish();
+        }
+      });
+      let clearTypedGeo = (field, range) => {
+        var _a;
+        delete activeFilter[field.attr("data-gapi")];
+        delete activeFilter[range.attr("data-filter")];
+        delete activeFilter[field.attr("data-gapi-text")];
+        let typed = field.attr("_typedLocation");
+        if (typed && ((_a = activeFilter.location) == null ? void 0 : _a[0]) === typed.toLowerCase()) {
+          delete activeFilter.location;
+        }
+        field.removeAttr("_typedLocation");
+        field.attr("_last", "");
+      };
     };
     let readConfiguration = (w) => w.config().then((c) => {
       if (c == null ? void 0 : c.defaultFilter) {
