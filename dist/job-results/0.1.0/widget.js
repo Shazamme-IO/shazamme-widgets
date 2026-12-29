@@ -1,5 +1,5 @@
 /* shazamme-widgets — shazamme-widgets v0.1.0
- * Build 180a90b6d694. Registers window.ShazammeWidget["<name>"].
+ * Build e8497df51f51. Registers window.ShazammeWidget["<name>"].
  */
 
 var __shazWidgetExport = (() => {
@@ -85,6 +85,11 @@ var __shazWidgetExport = (() => {
     const CompanyFields = /^(customField([1-9]|1[0-2])|advertiserName)$/;
     const DefaultCompanyField = "customField6";
     const GEO_RESOLVE_TIMEOUT_MS = 4e3;
+    const logPlacesStatus = (status) => {
+      if (status && status !== "OK" && status !== "ZERO_RESULTS") {
+        console.warn("[job-results] Google Places lookup failed", status);
+      }
+    };
     const Collection = {
       job: {
         name: data.config.JobCollection || "Jobs",
@@ -1722,18 +1727,21 @@ var __shazWidgetExport = (() => {
           if (field.attr("_last")) {
             field.val(field.attr("_last"));
           }
-          resolveTypedGeo(field).then(() => {
+          let refresh = () => {
             showJobs(0);
             showFilters();
             shazamme.pub("job-results-filter-change", activeFilter);
-          });
+          };
+          let lookup = resolveTypedGeo(field);
+          refresh();
+          lookup.then((changed) => changed && refresh());
         }, 300);
       });
       let resolveTypedGeo = (field) => new Promise((resolve) => {
         let range = field.parents(".section-keyword-search").find("[data-filter=geoRange]");
         let text = (field.val() || "").trim();
-        if (text.length === 0 || field.attr("_last") && text === field.attr("_last")) {
-          resolve();
+        if (text.length === 0 || text === field.attr("_last") || text === field.attr("_typedLocation")) {
+          resolve(false);
           return;
         }
         clearTimeout(field[0]._debounce);
@@ -1743,7 +1751,7 @@ var __shazWidgetExport = (() => {
           if (done) return;
           done = true;
           if ((field.val() || "").trim() !== text) {
-            resolve();
+            resolve(false);
             return;
           }
           if (loc) {
@@ -1753,23 +1761,25 @@ var __shazWidgetExport = (() => {
               activeFilter[range.attr("data-filter")] = [range.val()];
             }
             field.val(label).attr("_last", label);
-          } else if (!activeFilter.location) {
+          } else {
             activeFilter.location = [text.toLowerCase()];
-            field.attr("_typedLocation", "1");
+            field.attr("_typedLocation", text);
           }
-          resolve();
+          resolve(true);
         };
         setTimeout(() => finish(), GEO_RESOLVE_TIMEOUT_MS);
         try {
-          autocomplete.getPlacePredictions({ input: text }, (r) => {
+          autocomplete.getPlacePredictions({ input: text }, (r, status) => {
             let p = r == null ? void 0 : r[0];
             if (!p) {
+              logPlacesStatus(status);
               finish();
               return;
             }
-            places.getDetails({ placeId: p.place_id, fields: ["geometry"] }, (d) => {
-              var _a;
-              return finish((_a = d == null ? void 0 : d.geometry) == null ? void 0 : _a.location, p.description);
+            places.getDetails({ placeId: p.place_id, fields: ["geometry"] }, (d, detailStatus) => {
+              var _a, _b;
+              if (!((_a = d == null ? void 0 : d.geometry) == null ? void 0 : _a.location)) logPlacesStatus(detailStatus);
+              finish((_b = d == null ? void 0 : d.geometry) == null ? void 0 : _b.location, p.description);
             });
           });
         } catch (e) {
@@ -1778,13 +1788,15 @@ var __shazWidgetExport = (() => {
         }
       });
       let clearTypedGeo = (field, range) => {
+        var _a;
         delete activeFilter[field.attr("data-gapi")];
         delete activeFilter[range.attr("data-filter")];
         delete activeFilter[field.attr("data-gapi-text")];
-        if (field.attr("_typedLocation")) {
+        let typed = field.attr("_typedLocation");
+        if (typed && ((_a = activeFilter.location) == null ? void 0 : _a[0]) === typed.toLowerCase()) {
           delete activeFilter.location;
-          field.removeAttr("_typedLocation");
         }
+        field.removeAttr("_typedLocation");
         field.attr("_last", "");
       };
     };

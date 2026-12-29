@@ -1,5 +1,5 @@
 /* shazamme-widgets — shazamme-widgets v0.1.0
- * Build 8c94af13a7ec. Registers window.ShazammeWidget["<name>"].
+ * Build b3d6fe6792aa. Registers window.ShazammeWidget["<name>"].
  */
 
 var __shazWidgetExport = (() => {
@@ -183,6 +183,11 @@ var __shazWidgetExport = (() => {
     const LOCATION_FILTERS = ["state", "city", "country"];
     const NO_JOBS_TEXT = data.config.NoJobsPlaceholder || "No jobs available";
     const GEO_RESOLVE_TIMEOUT_MS = 4e3;
+    const logPlacesStatus = (status) => {
+      if (status && status !== "OK" && status !== "ZERO_RESULTS") {
+        console.warn("[job-search] Google Places lookup failed", status);
+      }
+    };
     const shApi = new ShApi();
     const ux = new UX();
     const main = (w) => {
@@ -225,12 +230,19 @@ var __shazWidgetExport = (() => {
       };
       let resolveTypedGeo = () => Promise.resolve({});
       let pendingSearch = null;
+      let pendingText = null;
       let search = () => {
-        pendingSearch = pendingSearch || resolveTypedGeo().catch((e) => {
+        let text = (ux.el.find("[data-gapi]").first().val() || "").trim();
+        if (pendingSearch && pendingText === text) {
+          return pendingSearch;
+        }
+        pendingText = text;
+        pendingSearch = resolveTypedGeo().catch((e) => {
           console.warn("[job-search] geo lookup failed", e);
           return {};
         }).then(submitSearch).finally(() => {
           pendingSearch = null;
+          pendingText = null;
         });
         return pendingSearch;
       };
@@ -304,16 +316,25 @@ var __shazWidgetExport = (() => {
           setTimeout(() => {
             if (field.attr("_last")) {
               field.val(field.attr("_last"));
+            } else {
+              clearGeo(field);
             }
             field.siblings("[data-prediction]").hide();
             fetchValues().catch((e) => console.warn("[job-search] refresh failed", e));
           }, 300);
-        }).on("keypress", function(e) {
+        }).not("[data-submit]").on("keypress", function(e) {
           if (e.which === 13) {
             $(this).blur().siblings("[data-prediction]").hide();
             search();
           }
         });
+        const clearGeo = (field) => {
+          const range = field.siblings("[data-filter=geoRange]");
+          delete activeFilter[field.attr("data-gapi")];
+          delete activeFilter[field.attr("data-gapi-text")];
+          delete activeFilter[range.attr("data-filter")];
+          field.attr("_last", "");
+        };
         resolveTypedGeo = () => new Promise((resolve) => {
           const field = ux.el.find("[data-gapi]").first();
           const range = field.siblings("[data-filter=geoRange]");
@@ -327,41 +348,41 @@ var __shazWidgetExport = (() => {
             return;
           }
           clearTimeout(field[0]._debounce);
-          delete activeFilter[field.attr("data-gapi")];
-          delete activeFilter[field.attr("data-gapi-text")];
-          delete activeFilter[range.attr("data-filter")];
-          field.attr("_last", "");
+          clearGeo(field);
           let done = false;
           const finish = (geo, label) => {
             if (done) return;
             done = true;
-            if ((field.val() || "").trim() !== text) {
-              resolve({});
-              return;
-            }
             if (!geo) {
               resolve(activeFilter.location ? {} : { location: [text] });
               return;
             }
-            activeFilter[field.attr("data-gapi")] = [geo];
-            activeFilter[field.attr("data-gapi-text")] = [label];
+            let extra = {
+              [field.attr("data-gapi")]: [geo],
+              [field.attr("data-gapi-text")]: [label]
+            };
             if (range.length > 0) {
-              activeFilter[range.attr("data-filter")] = [range.val()];
+              extra[range.attr("data-filter")] = [range.val()];
             }
-            field.val(label).attr("_last", label);
-            resolve({});
+            if ((field.val() || "").trim() === text) {
+              Object.assign(activeFilter, extra);
+              field.val(label).attr("_last", label);
+            }
+            resolve(extra);
           };
           setTimeout(() => finish(), GEO_RESOLVE_TIMEOUT_MS);
           try {
-            autocomplete.getPlacePredictions({ input: text }, (r) => {
+            autocomplete.getPlacePredictions({ input: text }, (r, status) => {
               const p = r == null ? void 0 : r[0];
               if (!p) {
+                logPlacesStatus(status);
                 finish();
                 return;
               }
-              places.getDetails({ placeId: p.place_id, fields: ["geometry"] }, (d) => {
+              places.getDetails({ placeId: p.place_id, fields: ["geometry"] }, (d, detailStatus) => {
                 var _a;
                 const loc = (_a = d == null ? void 0 : d.geometry) == null ? void 0 : _a.location;
+                if (!loc) logPlacesStatus(detailStatus);
                 finish(loc && `${loc.lat()},${loc.lng()}`, p.description);
               });
             });
@@ -436,7 +457,8 @@ var __shazWidgetExport = (() => {
             let field = $(this);
             let filter = field.attr("data-autocomplete") || field.attr("data-filter");
             let value = field.val();
-            if (value.length > 0) {
+            if (!filter) {
+            } else if (value.length > 0) {
               activeFilter[filter] = value.split(",");
             } else {
               delete activeFilter[filter];

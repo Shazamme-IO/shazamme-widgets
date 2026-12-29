@@ -22,6 +22,14 @@ const CompanyFields = /^(customField([1-9]|1[0-2])|advertiserName)$/;
 const DefaultCompanyField = 'customField6';
 const GEO_RESOLVE_TIMEOUT_MS = 4000;
 
+// ZERO_RESULTS is a normal no-match; anything else (REQUEST_DENIED, OVER_QUERY_LIMIT)
+// is a key or quota problem worth seeing in the console.
+const logPlacesStatus = (status) => {
+    if (status && status !== 'OK' && status !== 'ZERO_RESULTS') {
+        console.warn('[job-results] Google Places lookup failed', status);
+    }
+};
+
 const Collection = {
     job: {
         name: data.config.JobCollection || 'Jobs',
@@ -2054,11 +2062,17 @@ let enableProximitySearch = () => {
                 field.val(field.attr('_last'));
             }
 
-            resolveTypedGeo(field).then( () => {
+            let refresh = () => {
                 showJobs(0);
                 showFilters();
                 shazamme.pub('job-results-filter-change', activeFilter);
-            });
+            };
+
+            // Refresh now, and again only if Google's answer changes the filter, so a slow
+            // lookup never holds the results.
+            let lookup = resolveTypedGeo(field);
+            refresh();
+            lookup.then( changed => changed && refresh() );
         }, 300);
     });
 
@@ -2066,8 +2080,9 @@ let enableProximitySearch = () => {
         let range = field.parents('.section-keyword-search').find('[data-filter=geoRange]');
         let text = (field.val() || '').trim();
 
-        if (text.length === 0 || (field.attr('_last') && text === field.attr('_last'))) {
-            resolve();
+        // Already applied: a picked suggestion, or typed text already filtering as a keyword.
+        if (text.length === 0 || text === field.attr('_last') || text === field.attr('_typedLocation')) {
+            resolve(false);
             return;
         }
 
@@ -2082,7 +2097,7 @@ let enableProximitySearch = () => {
 
             // The visitor kept typing while Google answered: this answer is for old text.
             if ((field.val() || '').trim() !== text) {
-                resolve();
+                resolve(false);
                 return;
             }
 
@@ -2095,27 +2110,32 @@ let enableProximitySearch = () => {
                 }
 
                 field.val(label).attr('_last', label);
-            } else if (!activeFilter.location) {
-                // No match: filter on the text as typed so the results match the field.
+            } else {
+                // No match: filter on the text as typed so the results match the field. The
+                // geo field is the location box here, so the typed text wins.
                 activeFilter.location = [text.toLowerCase()];
-                field.attr('_typedLocation', '1');
+                field.attr('_typedLocation', text);
             }
 
-            resolve();
+            resolve(true);
         };
 
         setTimeout( () => finish(), GEO_RESOLVE_TIMEOUT_MS );
 
         try {
-            autocomplete.getPlacePredictions({ input: text }, r => {
+            autocomplete.getPlacePredictions({ input: text }, (r, status) => {
                 let p = r?.[0];
 
                 if (!p) {
+                    logPlacesStatus(status);
                     finish();
                     return;
                 }
 
-                places.getDetails({ placeId: p.place_id, fields: ['geometry'] }, d => finish(d?.geometry?.location, p.description));
+                places.getDetails({ placeId: p.place_id, fields: ['geometry'] }, (d, detailStatus) => {
+                    if (!d?.geometry?.location) logPlacesStatus(detailStatus);
+                    finish(d?.geometry?.location, p.description);
+                });
             });
         } catch (e) {
             console.warn('[job-results] geo lookup failed', e);
@@ -2129,10 +2149,14 @@ let enableProximitySearch = () => {
         delete activeFilter[range.attr('data-filter')];
         delete activeFilter[field.attr('data-gapi-text')];
 
-        if (field.attr('_typedLocation')) {
+        // Only drop a location this field set; another source may have replaced it since.
+        let typed = field.attr('_typedLocation');
+
+        if (typed && activeFilter.location?.[0] === typed.toLowerCase()) {
             delete activeFilter.location;
-            field.removeAttr('_typedLocation');
         }
+
+        field.removeAttr('_typedLocation');
 
         field.attr('_last', '');
     };

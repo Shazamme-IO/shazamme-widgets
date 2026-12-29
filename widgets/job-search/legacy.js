@@ -175,6 +175,14 @@ const LOCATION_FILTERS = ['state', 'city', 'country'];
 const NO_JOBS_TEXT = data.config.NoJobsPlaceholder || 'No jobs available';
 const GEO_RESOLVE_TIMEOUT_MS = 4000;
 
+// ZERO_RESULTS is a normal no-match; anything else (REQUEST_DENIED, OVER_QUERY_LIMIT)
+// is a key or quota problem worth seeing in the console.
+const logPlacesStatus = (status) => {
+    if (status && status !== 'OK' && status !== 'ZERO_RESULTS') {
+        console.warn('[job-search] Google Places lookup failed', status);
+    }
+};
+
 const shApi = new ShApi();
 const ux = new UX();
 
@@ -223,13 +231,22 @@ const main = (w) => {
 
     // Replaced below when the geo field is on: it turns typed geo text into a geo filter.
     let resolveTypedGeo = () => Promise.resolve({});
-    // One search at a time: a second tap while the geo lookup runs joins the first.
+    // A second tap for the same text while its geo lookup runs joins the first; edited
+    // text starts a new search.
     let pendingSearch = null;
+    let pendingText = null;
     let search = () => {
-        pendingSearch = pendingSearch || resolveTypedGeo()
+        let text = (ux.el.find('[data-gapi]').first().val() || '').trim();
+
+        if (pendingSearch && pendingText === text) {
+            return pendingSearch;
+        }
+
+        pendingText = text;
+        pendingSearch = resolveTypedGeo()
             .catch( e => { console.warn('[job-search] geo lookup failed', e); return {}; } )
             .then(submitSearch)
-            .finally( () => { pendingSearch = null; } );
+            .finally( () => { pendingSearch = null; pendingText = null; } );
 
         return pendingSearch;
     };
@@ -328,9 +345,12 @@ const main = (w) => {
 
             setTimeout( () => {
                 // _last is a picked suggestion. With none picked, keep the typed text so
-                // submit can resolve it — blanking it sent the search with no location.
+                // submit can resolve it — blanking it sent the search with no location —
+                // and drop a pick it replaced, so option counts don't use the old place.
                 if (field.attr('_last')) {
                     field.val(field.attr('_last'));
+                } else {
+                    clearGeo(field);
                 }
 
                 field.siblings('[data-prediction]').hide();
@@ -338,12 +358,22 @@ const main = (w) => {
                 fetchValues().catch( e => console.warn('[job-search] refresh failed', e) );
             }, 300);
         })
+        .not('[data-submit]')
         .on('keypress', function(e) {
             if (e.which === 13) {
                 $(this).blur().siblings('[data-prediction]').hide();
                 search();
             }
         });
+
+        const clearGeo = (field) => {
+            const range = field.siblings('[data-filter=geoRange]');
+
+            delete activeFilter[field.attr('data-gapi')];
+            delete activeFilter[field.attr('data-gapi-text')];
+            delete activeFilter[range.attr('data-filter')];
+            field.attr('_last', '');
+        };
 
         // Typed text with no suggestion picked resolves to the first suggestion, the one
         // the visitor would most likely have tapped. If Google returns nothing in time the
@@ -367,51 +397,53 @@ const main = (w) => {
             // Edited after a pick: the old pick is stale. Clear it here because the keyup
             // debounce that would have cleared it is cancelled.
             clearTimeout(field[0]._debounce);
-            delete activeFilter[field.attr('data-gapi')];
-            delete activeFilter[field.attr('data-gapi-text')];
-            delete activeFilter[range.attr('data-filter')];
-            field.attr('_last', '');
+            clearGeo(field);
 
             let done = false;
             const finish = (geo, label) => {
                 if (done) return;
                 done = true;
 
-                // The visitor kept typing while Google answered: this answer is for old text.
-                if ((field.val() || '').trim() !== text) {
-                    resolve({});
-                    return;
-                }
-
                 if (!geo) {
                     resolve(activeFilter.location ? {} : { location: [text] });
                     return;
                 }
 
-                activeFilter[field.attr('data-gapi')] = [geo];
-                activeFilter[field.attr('data-gapi-text')] = [label];
+                let extra = {
+                    [field.attr('data-gapi')]: [geo],
+                    [field.attr('data-gapi-text')]: [label],
+                };
 
                 if (range.length > 0) {
-                    activeFilter[range.attr('data-filter')] = [range.val()];
+                    extra[range.attr('data-filter')] = [range.val()];
                 }
 
-                field.val(label).attr('_last', label);
-                resolve({});
+                // Search the text the visitor searched. If they have typed on since, leave
+                // the field and filter alone so their new text resolves next time.
+                if ((field.val() || '').trim() === text) {
+                    Object.assign(activeFilter, extra);
+                    field.val(label).attr('_last', label);
+                }
+
+                resolve(extra);
             };
 
             setTimeout( () => finish(), GEO_RESOLVE_TIMEOUT_MS );
 
             try {
-                autocomplete.getPlacePredictions({ input: text }, r => {
+                autocomplete.getPlacePredictions({ input: text }, (r, status) => {
                     const p = r?.[0];
 
                     if (!p) {
+                        logPlacesStatus(status);
                         finish();
                         return;
                     }
 
-                    places.getDetails({ placeId: p.place_id, fields: ['geometry'] }, d => {
+                    places.getDetails({ placeId: p.place_id, fields: ['geometry'] }, (d, detailStatus) => {
                         const loc = d?.geometry?.location;
+
+                        if (!loc) logPlacesStatus(detailStatus);
                         finish(loc && `${loc.lat()},${loc.lng()}`, p.description);
                     });
                 });
@@ -515,7 +547,9 @@ const main = (w) => {
                     let filter = field.attr('data-autocomplete') || field.attr('data-filter');
                     let value = field.val();
 
-                    if (value.length > 0) {
+                    if (!filter) {
+                        // the geo field: search() resolves it
+                    } else if (value.length > 0) {
                         activeFilter[filter] = value.split(',');
                     } else {
                         delete activeFilter[filter];
