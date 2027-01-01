@@ -1,0 +1,14 @@
+{
+  "_comment": "Every data.config key MCP Demo Panel reads. The Content Editor is built from duda-ai-prompt-1-content.md; port.test.ts keeps this file, that prompt and index.ts in step. label, prompt, readyText, buttonLabel and disclaimer are read by the HTML tab only.",
+  "widget": "mcp-demo-panel",
+  "sdk": false,
+  "fields": [
+    { "key": "label", "type": "text", "default": "Shazamme / AI workspace" },
+    { "key": "prompt", "type": "textarea", "default": "Create an engineering jobs landing page with our live vacancies." },
+    { "key": "readyText", "type": "text", "default": "Ready to explore a simulated workflow." },
+    { "key": "buttonLabel", "type": "text", "default": "Run concept demonstration ↗" },
+    { "key": "steps", "type": "textarea", "default": "Identify the engineering sector.\nPrepare page layout.\nAdd a filtered job-feed placeholder.\nConcept ready for review." },
+    { "key": "stepDelay", "type": "number", "default": 500, "min": 0, "max": 3000 },
+    { "key": "disclaimer", "type": "text", "default": "Illustrative workflow. No live AI, ATS or website access." }
+  ]
+}

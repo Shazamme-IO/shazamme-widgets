@@ -16,7 +16,7 @@ describe('showcase-filter bundle', () => {
   it('every card, name and link is in the HTML; filter groups come from the cards', async () => {
     const el = await mount(W, { items: ITEMS });
     expect(el.querySelectorAll('a.shm-sf-live')).toHaveLength(4);
-    expect(el.querySelector('a.shm-sf-live')!.textContent).toBe('Explore live website ↗');
+    expect(el.querySelector('a.shm-sf-live')!.textContent).toBe('Explore live website\u00a0↗');
     expect(pressed(el, 'market')).toEqual(['All:true', 'Australia:false', 'USA:false', 'Global:false']);
     expect(pressed(el, 'type')).toEqual(['All:true', 'Recruitment:false', 'Staffing:false']);
     expect(el.querySelectorAll('[role="group"]')).toHaveLength(2);

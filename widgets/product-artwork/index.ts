@@ -8,7 +8,7 @@
 
 import type { DudaData } from '../../core/config';
 import { esc, flag, pick, safeUrl, text } from '../../core/site-jobs';
-import { cleanHref, mediaUrl, wireMotion } from '../../core/motion';
+import { cleanHref, glueArrow, mediaUrl, wireMotion } from '../../core/motion';
 import { ARTWORKS, type Artwork } from './artworks';
 
 interface WidgetContext {
@@ -149,7 +149,7 @@ export default function productArtwork({ element, data }: WidgetContext): void {
     slot.setAttribute('aria-hidden', 'true');
   }
   applyLayout(root, art, s);
-  root.querySelectorAll<HTMLAnchorElement>('a.shm-pa-link').forEach((a) => cleanHref(a, safeUrl));
+  root.querySelectorAll<HTMLAnchorElement>('a.shm-pa-link').forEach((a) => { cleanHref(a, safeUrl); glueArrow(a); });
 
   const stops: Array<() => void> = [];
   const button = root.querySelector<HTMLButtonElement>('.shm-pa-pause');

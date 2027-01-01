@@ -1,5 +1,5 @@
 /* shazamme-widgets — shazamme-widgets v0.1.0
- * Build 20cfe39ac074. Registers window.ShazammeWidget["<name>"].
+ * Build 16fe7ccfdb7a. Registers window.ShazammeWidget["<name>"].
  */
 "use strict";
 var __shazWidgetExport = (() => {
@@ -101,6 +101,13 @@ var __shazWidgetExport = (() => {
       teardown: () => stops.splice(0).forEach((stop) => stop())
     };
   }
+  var ARROW_TAIL = /[ \t]+([↗→↘›»])\s*$/;
+  function glueArrow(el) {
+    const walker = el.ownerDocument.createTreeWalker(el, 4);
+    let last = null;
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) if (n.data.trim()) last = n;
+    if (last && ARROW_TAIL.test(last.data)) last.data = last.data.replace(ARROW_TAIL, "\xA0$1");
+  }
   function cleanHref(a, isSafe) {
     var _a;
     const href = ((_a = a.getAttribute("href")) != null ? _a : "").trim();
@@ -197,7 +204,10 @@ var __shazWidgetExport = (() => {
       if (data == null ? void 0 : data.inEditor) root.insertAdjacentHTML("afterbegin", `<p class="shm-tg-empty">${EDITOR_NOTE}</p>`);
       return;
     }
-    root.querySelectorAll("a.shm-tg-link").forEach((a) => cleanHref(a, safeUrl));
+    root.querySelectorAll("a.shm-tg-link").forEach((a) => {
+      cleanHref(a, safeUrl);
+      glueArrow(a);
+    });
     root.querySelectorAll(".shm-tg-body").forEach((p) => {
       p.hidden = !text(p.textContent);
     });

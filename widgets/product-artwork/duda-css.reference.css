@@ -312,3 +312,26 @@
 @media (prefers-reduced-motion: reduce) {
   .shm-pa:not(.is-resumed) .scene, .shm-pa:not(.is-resumed) .sig-art-stage { transform: none; transition: none; }
 }
+
+/* Theme guard (install 18 Dec 2026): the site theme styles h1-h6 with #dmRoot #dm div.dmContent, which outranks widget CSS; repeat the heading styles one step stronger. */
+#dmRoot #dm div.dmContent .shm-pa h3 { color: inherit; }
+#dmRoot #dm div.dmContent .shm-pa h3 { margin: 0; }
+#dmRoot #dm div.dmContent .shm-pa .editorial-grid .editorial-card h3 { font-size:clamp(30px,3.3vw,49px); line-height:1.04; letter-spacing:-.055em; font-weight:700; margin:0 auto 12px; }
+@media(max-width:760px) {
+#dmRoot #dm div.dmContent .shm-pa .editorial-grid .editorial-card h3 { font-size:35px; }
+}
+@media(max-width:375px) {
+#dmRoot #dm div.dmContent .shm-pa .editorial-grid .editorial-card h3 { font-size:30px; }
+}
+#dmRoot #dm div.dmContent .shm-pa .sig-head { font-weight:730; font-size:clamp(28px,3.15vw,50px); letter-spacing:-.052em; line-height:1.04; margin:0 auto 15px; }
+#dmRoot #dm div.dmContent .shm-pa .sig-wide .sig-head { font-size:clamp(39px,4vw,63px); }
+#dmRoot #dm div.dmContent .shm-pa .sig-feature h3 { font-size:16px; letter-spacing:-.015em; line-height:1.25; font-weight:700; margin:0 0 4px; }
+#dmRoot #dm div.dmContent .shm-pa .sig-panel:not(.sig-wide) .sig-feature h3 { font-size:15px; }
+@media(max-width:760px) {
+#dmRoot #dm div.dmContent .shm-pa .sig-wide .sig-head { font-size:clamp(32px,8vw,45px); }
+}
+@media(max-width:760px) {
+#dmRoot #dm div.dmContent .shm-pa .sig-head { font-size:34px; }
+}
+#dmRoot #dm div.dmContent .shm-pa .editorial-card h3, #dmRoot #dm div.dmContent .shm-pa .sig-head { font-size:var(--heading-card)!important; line-height:1.12!important; letter-spacing:-.04em!important; font-weight:700!important; }
+#dmRoot #dm div.dmContent .shm-pa .sig-feature h3 { font-size:16px!important; line-height:1.3!important; letter-spacing:-.01em!important; }

@@ -7,7 +7,7 @@
 
 import type { DudaData } from '../../core/config';
 import { flag, safeUrl, text } from '../../core/site-jobs';
-import { cleanHref, wireMotion } from '../../core/motion';
+import { cleanHref, glueArrow, wireMotion } from '../../core/motion';
 
 interface WidgetContext {
   element: HTMLElement;
@@ -96,7 +96,7 @@ export default function betterTogether({ element, data }: WidgetContext): void {
     return;
   }
 
-  root.querySelectorAll<HTMLAnchorElement>('a.shm-tg-link').forEach((a) => cleanHref(a, safeUrl));
+  root.querySelectorAll<HTMLAnchorElement>('a.shm-tg-link').forEach((a) => { cleanHref(a, safeUrl); glueArrow(a); });
   root.querySelectorAll<HTMLElement>('.shm-tg-body').forEach((p) => { p.hidden = !text(p.textContent); });
   root.querySelectorAll<HTMLImageElement>('.shm-tg-img').forEach((img) => {
     if (!safeUrl(img.getAttribute('src') ?? '')) img.closest('.shm-tg-art')?.remove();

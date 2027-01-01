@@ -1,5 +1,5 @@
 /* shazamme-widgets — shazamme-widgets v0.1.0
- * Build 35c311071936. Registers window.ShazammeWidget["<name>"].
+ * Build a475682d3f1a. Registers window.ShazammeWidget["<name>"].
  */
 "use strict";
 var __shazWidgetExport = (() => {
@@ -119,6 +119,13 @@ var __shazWidgetExport = (() => {
       return mediaUrl((_c = (_b = (_a = o.url) != null ? _a : o.src) != null ? _b : o.href) != null ? _c : "");
     }
     return typeof v === "string" ? v.trim() : "";
+  }
+  var ARROW_TAIL = /[ \t]+([↗→↘›»])\s*$/;
+  function glueArrow(el) {
+    const walker = el.ownerDocument.createTreeWalker(el, 4);
+    let last = null;
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) if (n.data.trim()) last = n;
+    if (last && ARROW_TAIL.test(last.data)) last.data = last.data.replace(ARROW_TAIL, "\xA0$1");
   }
   function cleanHref(a, isSafe) {
     var _a;
@@ -695,7 +702,10 @@ var __shazWidgetExport = (() => {
       slot.setAttribute("aria-hidden", "true");
     }
     applyLayout(root, art, s);
-    root.querySelectorAll("a.shm-pa-link").forEach((a) => cleanHref(a, safeUrl));
+    root.querySelectorAll("a.shm-pa-link").forEach((a) => {
+      cleanHref(a, safeUrl);
+      glueArrow(a);
+    });
     const stops = [];
     const button = root.querySelector(".shm-pa-pause");
     if (button) button.hidden = !s.showPause || !s.hoverTilt;
