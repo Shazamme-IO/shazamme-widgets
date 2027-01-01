@@ -69,4 +69,10 @@ describe('showcase-filter bundle', () => {
     expect(codeKeys(W).every((k) => top.includes(k))).toBe(true);
     expect(designSelectorsMissing(W)).toEqual([]);
   });
+  it('a screenshot without a link is not wrapped in an empty link', async () => {
+    const el = await mount(W, { items: [{ name: 'A', market: 'Australia', type: 'Recruitment', image: 'https://cdn.test/a.webp' }] });
+    expect(el.innerHTML).not.toContain('href=""');
+    expect(el.querySelector('span.shm-sf-picwrap img')).not.toBeNull();
+  });
+
 });

@@ -19,14 +19,14 @@
 .shm-ats .shm-ats-tile:hover, .shm-ats .shm-ats-tile:focus-visible { transform: translateY(-6px) scale(1.025); filter: brightness(1.16); text-decoration: none; }
 .shm-ats .shm-ats-tile:focus-visible { outline: 2px solid #F621A4; outline-offset: 4px; }
 .shm-ats .shm-ats-logo { width: 100%; max-width: 132px; height: 132px; object-fit: contain; display: block; border-radius: 22%; clip-path: inset(1% round 18%); filter: drop-shadow(0 7px 8px #0009); }
-.shm-ats .shm-ats-name { font-size: clamp(9px, 1.1vw, 12px); line-height: 1.3; font-weight: 600; overflow-wrap: anywhere; color: #e6e6e8; }
+.shm-ats .shm-ats-name { font-size: clamp(9px, 1.1vw, 12px); line-height: 1.3; font-weight: 600; overflow-wrap: break-word; word-break: normal; hyphens: manual; color: #e6e6e8; }
 .shm-ats .shm-ats-note { font-size: 11px; line-height: 1.5; text-align: center; color: #bdbdc4; margin: 20px 0 0; }
 
 .shm-ats .shm-ats-controls { display: flex; justify-content: flex-end; }
 .shm-ats:not(.is-ready) .shm-ats-pause { visibility: hidden; }
 .shm-ats .shm-ats-pause[hidden] { display: none; }
 .shm-ats .shm-ats-pause { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 14px 32px; line-height: 1.2; margin: 0; border: 0 solid transparent; border-radius: 20px; background-color: transparent; color: #bcbcc0; font-family: inherit; font-weight: inherit; letter-spacing: inherit; font-size: 11px; cursor: pointer; }
-.shm-ats .shm-ats-pause:hover { color: #ffffff; }
+.shm-ats .shm-ats-pause:hover { color: #ffffff; text-decoration: underline; text-underline-offset: 3px; }
 .shm-ats .shm-ats-pause:focus-visible { outline: 2px solid #F621A4; outline-offset: 2px; }
 
 .shm-ats.no-float .shm-ats-glass { animation: none; }

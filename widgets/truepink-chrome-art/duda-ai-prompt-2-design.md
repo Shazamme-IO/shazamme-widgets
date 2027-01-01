@@ -13,8 +13,8 @@ Build the Design Editor for this widget. Every line is one style a site builder 
 
 **Pause button**
 
-- Button text colour | selector: .shm-tpca .shm-tpca-pause | property: color | default: #bcbcc0
-- Button text size | selector: .shm-tpca .shm-tpca-pause | property: font-size | default: 10px
+- Button text colour | selector: .shm-tpca .shm-tpca-pause | property: color | default: #bcbcc0 (on a light band use a dark grey such as #45454b)
+- Button text size | selector: .shm-tpca .shm-tpca-pause | property: font-size | default: 11px
 - Button background | selector: .shm-tpca .shm-tpca-pause | property: background-color | default: transparent
 - Button border | selector: .shm-tpca .shm-tpca-pause | property: border | default: 0 solid transparent
 - Button corner radius | selector: .shm-tpca .shm-tpca-pause | property: border-radius | default: 20px

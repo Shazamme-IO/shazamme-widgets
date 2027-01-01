@@ -1,5 +1,5 @@
-// LAST UPDATED: 2026-12-18 12:10 AEDT (v0.1.79)
-// Change: New widget. MCP Demo Panel, the Studio home AI & MCP prompt panel with its simulated "Run concept demonstration" steps. No network calls, reduced motion shows the steps at once. TypeScript build, no SDK.
+// LAST UPDATED: 2027-01-01 18:15 AEDT (v0.1.82)
+// Change: re-pinned to v0.1.82, the first tag that carries #122 (v0.1.79 was taken by an unrelated release). No code change in this paste.
 // ===========================================================================
 // PASTE THIS ENTIRE FILE into the Duda widget's JavaScript tab, replacing the
 // existing widget JS.
@@ -20,7 +20,7 @@
 // ===========================================================================
 (function () {
   var NAME = "mcp-demo-panel";
-  var TAG = "v0.1.79";
+  var TAG = "v0.1.82";
   var BUNDLE = "https://cdn.jsdelivr.net/gh/Shazamme-IO/shazamme-widgets@" + TAG + "/dist/" + NAME + "/0.1.0/widget.min.js";
   // One script tag per page, however many MCP Demo Panel widgets share it.
   var loads = window.__shmBundleLoads = window.__shmBundleLoads || {};
