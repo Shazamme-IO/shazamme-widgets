@@ -1,5 +1,5 @@
 // LAST UPDATED: 2027-01-01 18:15 AEDT (v0.1.82)
-// Change: New widget. MCP Demo Panel, the Studio home AI & MCP prompt panel with its simulated "Run concept demonstration" steps. No network calls, reduced motion shows the steps at once. TypeScript build, no SDK.
+// Change: re-pinned to v0.1.82, the first tag that carries #122 (v0.1.79 was taken by an unrelated release). No code change in this paste.
 // ===========================================================================
 // PASTE THIS ENTIRE FILE into the Duda widget's JavaScript tab, replacing the
 // existing widget JS.
